@@ -1,0 +1,1184 @@
+const form = document.getElementById('patientForm');
+const statusEl = document.getElementById('status');
+const tableBody = document.getElementById('patientsTable');
+const patientDetailForm = document.getElementById('patientDetailForm');
+const patientDetailStatus = document.getElementById('patientDetailStatus');
+const deletePatientBtn = document.getElementById('deletePatientBtn');
+const loginCard = document.getElementById('loginCard');
+const loginForm = document.getElementById('loginForm');
+const loginStatus = document.getElementById('loginStatus');
+const appMain = document.getElementById('appMain');
+const appHeader = document.getElementById('appHeader');
+const appNav = document.getElementById('appNav');
+const logoutBtn = document.getElementById('logoutBtn');
+const changePasswordBtn = document.getElementById('changePasswordBtn');
+const adminSections = document.querySelectorAll('.admin-only');
+const userForm = document.getElementById('userForm');
+const userStatus = document.getElementById('userStatus');
+const usersTable = document.getElementById('usersTable');
+const auditForm = document.getElementById('auditForm');
+const auditStatus = document.getElementById('auditStatus');
+const auditTable = document.getElementById('auditTable');
+const whatsappTestForm = document.getElementById('whatsappTestForm');
+const whatsappTestStatus = document.getElementById('whatsappTestStatus');
+const whatsappDebug = document.getElementById('whatsappDebug');
+const clinicForm = document.getElementById('clinicForm');
+const clinicStatus = document.getElementById('clinicStatus');
+const changePasswordCard = document.getElementById('changePasswordCard');
+const changePasswordForm = document.getElementById('changePasswordForm');
+const changePasswordStatus = document.getElementById('changePasswordStatus');
+const visitForm = document.getElementById('visitForm');
+const visitStatusEl = document.getElementById('visitStatus');
+const visitPatientSelect = document.getElementById('visitPatient');
+const visitsTableBody = document.getElementById('visitsTable');
+const visitPhoneSearchInput = document.getElementById('visitPhoneSearch');
+const visitPhoneSearchBtn = document.getElementById('visitPhoneSearchBtn');
+const visitPhoneSearchStatus = document.getElementById('visitPhoneSearchStatus');
+const visitDoctorSelect = document.getElementById('visitDoctor');
+const treatmentForm = document.getElementById('treatmentForm');
+const treatmentStatusEl = document.getElementById('treatmentStatus');
+const treatmentVisitSelect = document.getElementById('treatmentVisit');
+const treatmentsTableBody = document.getElementById('treatmentsTable');
+const appointmentForm = document.getElementById('appointmentForm');
+const appointmentStatusEl = document.getElementById('appointmentStatus');
+const appointmentPatientSelect = document.getElementById('appointmentPatient');
+const appointmentsTableBody = document.getElementById('appointmentsTable');
+const appointmentDoctorSelect = document.getElementById('appointmentDoctor');
+const appointmentReminderStatus = document.getElementById('appointmentReminderStatus');
+const doctorForm = document.getElementById('doctorForm');
+const doctorStatusEl = document.getElementById('doctorStatus');
+const doctorsTableBody = document.getElementById('doctorsTable');
+const invoicePrintSelect = document.getElementById('invoicePrintSelect');
+const printInvoiceBtn = document.getElementById('printInvoiceBtn');
+const saveInvoicePdfBtn = document.getElementById('saveInvoicePdfBtn');
+const invoicePrintStatus = document.getElementById('invoicePrintStatus');
+const invoiceForm = document.getElementById('invoiceForm');
+const invoiceStatusEl = document.getElementById('invoiceStatus');
+const invoicePatientSelect = document.getElementById('invoicePatient');
+const invoicesTableBody = document.getElementById('invoicesTable');
+const invoiceItemForm = document.getElementById('invoiceItemForm');
+const invoiceItemStatusEl = document.getElementById('invoiceItemStatus');
+const invoiceItemInvoiceSelect = document.getElementById('invoiceItemInvoice');
+const invoiceItemsTableBody = document.getElementById('invoiceItemsTable');
+const paymentForm = document.getElementById('paymentForm');
+const paymentStatusEl = document.getElementById('paymentStatus');
+const paymentInvoiceSelect = document.getElementById('paymentInvoice');
+const paymentsTableBody = document.getElementById('paymentsTable');
+const prescriptionForm = document.getElementById('prescriptionForm');
+const prescriptionStatusEl = document.getElementById('prescriptionStatus');
+const prescriptionPatientSelect = document.getElementById('prescriptionPatient');
+const prescriptionVisitSelect = document.getElementById('prescriptionVisit');
+const prescriptionsTableBody = document.getElementById('prescriptionsTable');
+const prescriptionItemForm = document.getElementById('prescriptionItemForm');
+const prescriptionItemStatusEl = document.getElementById('prescriptionItemStatus');
+const prescriptionItemPrescriptionSelect = document.getElementById('prescriptionItemPrescription');
+const prescriptionItemsTableBody = document.getElementById('prescriptionItemsTable');
+const prescriptionPrintSelect = document.getElementById('prescriptionPrintSelect');
+const printPrescriptionBtn = document.getElementById('printPrescriptionBtn');
+const savePrescriptionPdfBtn = document.getElementById('savePrescriptionPdfBtn');
+const prescriptionPrintStatus = document.getElementById('prescriptionPrintStatus');
+const patientReportForm = document.getElementById('patientReportForm');
+const patientReportStatus = document.getElementById('patientReportStatus');
+const patientReportTable = document.getElementById('patientReportTable');
+const appointmentReportForm = document.getElementById('appointmentReportForm');
+const appointmentReportStatus = document.getElementById('appointmentReportStatus');
+const appointmentReportTable = document.getElementById('appointmentReportTable');
+const statPatients = document.getElementById('statPatients');
+const statVisits = document.getElementById('statVisits');
+const statTreatments = document.getElementById('statTreatments');
+const statAppointments = document.getElementById('statAppointments');
+const statInvoices = document.getElementById('statInvoices');
+const statPrescriptions = document.getElementById('statPrescriptions');
+const statDoctors = document.getElementById('statDoctors');
+let currentUser = null;
+
+async function loadPatients() {
+  const rows = await window.api.listPatients({ actor: currentUser || null });
+  tableBody.innerHTML = '';
+  rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.patient_code}</td>
+      <td>${row.first_name} ${row.last_name}</td>
+      <td>${row.gender || ''}</td>
+      <td>${row.date_of_birth || ''}</td>
+      <td>${row.phone || ''}</td>
+      <td>${row.created_at || ''}</td>
+      <td class="actions">
+        <button type="button" data-action="view" data-id="${row.id}">View</button>
+        <button type="button" data-action="edit" data-id="${row.id}">Edit</button>
+        <button type="button" data-action="delete" data-id="${row.id}">Delete</button>
+      </td>
+    `;
+    tableBody.appendChild(tr);
+  });
+  if (statPatients) statPatients.textContent = `${rows.length} records`;
+}
+
+function showApp() {
+  loginCard.classList.add('hidden');
+  appMain.classList.remove('hidden');
+  appHeader.classList.remove('hidden');
+  appNav.classList.remove('hidden');
+  changePasswordCard.classList.add('hidden');
+}
+
+function showLogin() {
+  loginCard.classList.remove('hidden');
+  changePasswordCard.classList.add('hidden');
+  appMain.classList.add('hidden');
+  appHeader.classList.add('hidden');
+  appNav.classList.add('hidden');
+}
+
+function setAdminVisibility(isAdmin) {
+  adminSections.forEach((el) => {
+    if (isAdmin) {
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  });
+}
+
+function applyPrivileges(user) {
+  const allSections = document.querySelectorAll('[data-section]');
+  const navLinks = appNav.querySelectorAll('[data-section]');
+  const fullAccess = user.role === 'admin' || (user.privileges && user.privileges.full_access);
+  const allowed = new Set();
+
+  if (fullAccess) {
+    allSections.forEach((el) => el.classList.remove('hidden'));
+    navLinks.forEach((el) => el.classList.remove('hidden'));
+    return;
+  }
+
+  if (Array.isArray(user.privileges)) {
+    user.privileges.forEach((p) => allowed.add(p));
+  }
+
+  if (allowed.size === 0) {
+    allowed.add('home');
+  }
+
+  allSections.forEach((el) => {
+    const key = el.getAttribute('data-section');
+    if (!key || allowed.has(key)) {
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  });
+
+  navLinks.forEach((el) => {
+    const key = el.getAttribute('data-section');
+    if (!key || allowed.has(key)) {
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  });
+}
+
+function canAccessSection(section) {
+  if (!currentUser) return false;
+  if (currentUser.role === 'admin') return true;
+  const privileges = Array.isArray(currentUser.privileges) ? currentUser.privileges : [];
+  if (section === 'doctors') {
+    return privileges.includes('doctors') || privileges.includes('visits') || privileges.includes('appointments');
+  }
+  return privileges.includes(section);
+}
+
+async function loadUsers() {
+  if (!currentUser || currentUser.role !== 'admin') return;
+  const rows = await window.api.listUsers({ actor: currentUser });
+  usersTable.innerHTML = '';
+  rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    const privileges = row.privileges ? row.privileges : '';
+    const privilegesAttr = String(privileges).replace(/"/g, '&quot;');
+    tr.innerHTML = `
+      <td>${row.username}</td>
+      <td>${row.role}</td>
+      <td>${row.active ? 'Yes' : 'No'}</td>
+      <td>${privileges}</td>
+      <td class="actions">
+        <button type="button" data-action="toggle" data-id="${row.id}" data-active="${row.active}" data-role="${row.role}" data-privileges="${privilegesAttr}">${row.active ? 'Disable' : 'Enable'}</button>
+        <button type="button" data-action="reset" data-id="${row.id}">Reset Password</button>
+        <button type="button" data-action="delete" data-id="${row.id}">Delete</button>
+      </td>
+    `;
+    usersTable.appendChild(tr);
+  });
+}
+
+async function loadClinicSettings() {
+  if (!currentUser || currentUser.role !== 'admin') return;
+  const settings = await window.api.getClinicSettings({ actor: currentUser });
+  if (!settings) return;
+  clinicForm.clinic_name.value = settings.clinic_name || '';
+  clinicForm.clinic_phone.value = settings.clinic_phone || '';
+  clinicForm.clinic_address.value = settings.clinic_address || '';
+}
+
+async function loadPatientOptions() {
+  const rows = await window.api.listPatientsBasic({ actor: currentUser || null });
+  visitPatientSelect.innerHTML = '';
+  appointmentPatientSelect.innerHTML = '';
+  invoicePatientSelect.innerHTML = '';
+  prescriptionPatientSelect.innerHTML = '';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Select patient';
+  visitPatientSelect.appendChild(placeholder);
+  appointmentPatientSelect.appendChild(placeholder.cloneNode(true));
+  invoicePatientSelect.appendChild(placeholder.cloneNode(true));
+  prescriptionPatientSelect.appendChild(placeholder.cloneNode(true));
+
+  rows.forEach((row) => {
+    const option = document.createElement('option');
+    option.value = row.id;
+    option.textContent = `${row.patient_code} - ${row.first_name} ${row.last_name}`;
+    visitPatientSelect.appendChild(option);
+    const option2 = option.cloneNode(true);
+    appointmentPatientSelect.appendChild(option2);
+    const option3 = option.cloneNode(true);
+    invoicePatientSelect.appendChild(option3);
+    const option4 = option.cloneNode(true);
+    prescriptionPatientSelect.appendChild(option4);
+  });
+}
+
+async function loadVisits() {
+  const rows = await window.api.listVisits({ actor: currentUser || null });
+  visitsTableBody.innerHTML = '';
+  rows.forEach((row) => {
+    const doctorName = row.doctor_code
+      ? `${row.doctor_code} ${row.doctor_first_name || ''} ${row.doctor_last_name || ''}`.trim()
+      : '';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.visit_date}</td>
+      <td>${row.patient_code} - ${row.first_name} ${row.last_name}</td>
+      <td>${doctorName}</td>
+      <td>${row.chief_complaint || ''}</td>
+      <td>${row.diagnosis || ''}</td>
+      <td>${row.treatment_plan || ''}</td>
+    `;
+    visitsTableBody.appendChild(tr);
+  });
+  if (statVisits) statVisits.textContent = `${rows.length} records`;
+}
+
+async function loadVisitOptions() {
+  const rows = await window.api.listVisitsBasic({ actor: currentUser || null });
+  treatmentVisitSelect.innerHTML = '';
+  prescriptionVisitSelect.innerHTML = '';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Select visit';
+  treatmentVisitSelect.appendChild(placeholder);
+  prescriptionVisitSelect.appendChild(placeholder.cloneNode(true));
+
+  rows.forEach((row) => {
+    const option = document.createElement('option');
+    option.value = row.id;
+    option.textContent = `${row.visit_date} - ${row.patient_code} ${row.first_name} ${row.last_name}`;
+    treatmentVisitSelect.appendChild(option);
+    const option2 = option.cloneNode(true);
+    prescriptionVisitSelect.appendChild(option2);
+  });
+}
+
+async function loadTreatments() {
+  const rows = await window.api.listTreatments({ actor: currentUser || null });
+  treatmentsTableBody.innerHTML = '';
+  rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.procedure_name}</td>
+      <td>${row.tooth || ''}</td>
+      <td>${row.cost || ''}</td>
+      <td>${row.visit_date}</td>
+      <td>${row.patient_code} ${row.first_name} ${row.last_name}</td>
+    `;
+    treatmentsTableBody.appendChild(tr);
+  });
+  if (statTreatments) statTreatments.textContent = `${rows.length} records`;
+}
+
+async function loadAppointments() {
+  const rows = await window.api.listAppointments({ actor: currentUser || null });
+  appointmentsTableBody.innerHTML = '';
+  rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    const currentStatus = row.status || '';
+    const doctorName = row.doctor_code
+      ? `${row.doctor_code} ${row.doctor_first_name || ''} ${row.doctor_last_name || ''}`.trim()
+      : '';
+    const patientName = `${row.first_name} ${row.last_name}`.trim();
+    tr.innerHTML = `
+      <td>${row.appointment_date}</td>
+      <td>${row.appointment_time || ''}</td>
+      <td>${row.patient_code} ${row.first_name} ${row.last_name}</td>
+      <td>${doctorName}</td>
+      <td>${row.reason || ''}</td>
+      <td>${currentStatus}</td>
+      <td>
+        <select data-appointment-id="${row.id}">
+          <option value="">Select</option>
+          <option ${currentStatus === 'Scheduled' ? 'selected' : ''}>Scheduled</option>
+          <option ${currentStatus === 'Completed' ? 'selected' : ''}>Completed</option>
+          <option ${currentStatus === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
+          <option ${currentStatus === 'No Show' ? 'selected' : ''}>No Show</option>
+        </select>
+      </td>
+      <td>
+        <button type="button"
+          data-action="reminder"
+          data-appointment-id="${row.id}"
+          data-patient-name="${patientName}"
+          data-appointment-date="${row.appointment_date}"
+          data-appointment-time="${row.appointment_time || ''}"
+          data-doctor-name="${doctorName}"
+          data-phone="${row.phone || ''}">
+          Send
+        </button>
+      </td>
+    `;
+    appointmentsTableBody.appendChild(tr);
+  });
+  if (statAppointments) statAppointments.textContent = `${rows.length} records`;
+}
+
+async function loadDoctors() {
+  try {
+    const rows = await window.api.listDoctors({ actor: currentUser || null });
+    doctorsTableBody.innerHTML = '';
+    rows.forEach((row) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${row.doctor_code}</td>
+        <td>${row.first_name} ${row.last_name}</td>
+        <td>${row.specialization || ''}</td>
+        <td>${row.phone || ''}</td>
+        <td>${row.email || ''}</td>
+      `;
+      doctorsTableBody.appendChild(tr);
+    });
+    if (statDoctors) statDoctors.textContent = `${rows.length} records`;
+  } catch (err) {
+    doctorsTableBody.innerHTML = '<tr><td colspan="5">Unable to load doctors.</td></tr>';
+    if (statDoctors) statDoctors.textContent = '0 records';
+  }
+}
+
+async function loadDoctorOptions() {
+  try {
+    const rows = await window.api.listDoctorsBasic({ actor: currentUser || null });
+    visitDoctorSelect.innerHTML = '';
+    appointmentDoctorSelect.innerHTML = '';
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Select doctor';
+    visitDoctorSelect.appendChild(placeholder);
+    appointmentDoctorSelect.appendChild(placeholder.cloneNode(true));
+    rows.forEach((row) => {
+      const label = `${row.doctor_code} - ${row.first_name} ${row.last_name}${row.specialization ? ' (' + row.specialization + ')' : ''}`;
+      const option = document.createElement('option');
+      option.value = row.id;
+      option.textContent = label;
+      visitDoctorSelect.appendChild(option);
+      const option2 = option.cloneNode(true);
+      appointmentDoctorSelect.appendChild(option2);
+    });
+  } catch (err) {
+    visitDoctorSelect.innerHTML = '<option value=\"\">No doctors</option>';
+    appointmentDoctorSelect.innerHTML = '<option value=\"\">No doctors</option>';
+  }
+}
+
+async function loadInvoices() {
+  const rows = await window.api.listInvoices({ actor: currentUser || null });
+  invoicesTableBody.innerHTML = '';
+  invoicePrintSelect.innerHTML = '';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Select invoice';
+  invoicePrintSelect.appendChild(placeholder);
+  rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.invoice_date}</td>
+      <td>${row.patient_code} ${row.first_name} ${row.last_name}</td>
+      <td>${row.status || ''}</td>
+      <td>${row.subtotal || ''}</td>
+      <td>${row.discount || ''}</td>
+      <td>${row.tax || ''}</td>
+      <td>${row.total || ''}</td>
+    `;
+    invoicesTableBody.appendChild(tr);
+    const option = document.createElement('option');
+    option.value = row.id;
+    option.textContent = `${row.invoice_date} - ${row.patient_code} ${row.first_name} ${row.last_name}`;
+    invoicePrintSelect.appendChild(option);
+  });
+  if (statInvoices) statInvoices.textContent = `${rows.length} invoices`;
+}
+
+async function loadInvoiceOptions() {
+  const rows = await window.api.listInvoices();
+  invoiceItemInvoiceSelect.innerHTML = '';
+  paymentInvoiceSelect.innerHTML = '';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Select invoice';
+  invoiceItemInvoiceSelect.appendChild(placeholder);
+  paymentInvoiceSelect.appendChild(placeholder.cloneNode(true));
+
+  rows.forEach((row) => {
+    const option = document.createElement('option');
+    option.value = row.id;
+    option.textContent = `${row.invoice_date} - ${row.patient_code} ${row.first_name} ${row.last_name}`;
+    invoiceItemInvoiceSelect.appendChild(option);
+    const option2 = option.cloneNode(true);
+    paymentInvoiceSelect.appendChild(option2);
+  });
+}
+
+async function loadInvoiceItems() {
+  const rows = await window.api.listInvoiceItems({ actor: currentUser || null });
+  invoiceItemsTableBody.innerHTML = '';
+  rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.description}</td>
+      <td>${row.quantity}</td>
+      <td>${row.unit_price}</td>
+      <td>${row.amount}</td>
+      <td>${row.invoice_date}</td>
+      <td>${row.patient_code} ${row.first_name} ${row.last_name}</td>
+    `;
+    invoiceItemsTableBody.appendChild(tr);
+  });
+}
+
+async function loadPayments() {
+  const rows = await window.api.listPayments({ actor: currentUser || null });
+  paymentsTableBody.innerHTML = '';
+  rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.payment_date}</td>
+      <td>${row.method || ''}</td>
+      <td>${row.amount}</td>
+      <td>${row.invoice_date}</td>
+      <td>${row.patient_code} ${row.first_name} ${row.last_name}</td>
+    `;
+    paymentsTableBody.appendChild(tr);
+  });
+}
+
+async function loadPrescriptions() {
+  const rows = await window.api.listPrescriptions({ actor: currentUser || null });
+  prescriptionsTableBody.innerHTML = '';
+  prescriptionPrintSelect.innerHTML = '';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Select prescription';
+  prescriptionPrintSelect.appendChild(placeholder);
+  rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.prescribed_date}</td>
+      <td>${row.patient_code} ${row.first_name} ${row.last_name}</td>
+      <td>${row.visit_date || ''}</td>
+      <td>${row.notes || ''}</td>
+    `;
+    prescriptionsTableBody.appendChild(tr);
+    const option = document.createElement('option');
+    option.value = row.id;
+    option.textContent = `${row.prescribed_date} - ${row.patient_code} ${row.first_name} ${row.last_name}`;
+    prescriptionPrintSelect.appendChild(option);
+  });
+  if (statPrescriptions) statPrescriptions.textContent = `${rows.length} records`;
+}
+
+async function loadPrescriptionOptions() {
+  const rows = await window.api.listPrescriptions({ actor: currentUser || null });
+  prescriptionItemPrescriptionSelect.innerHTML = '';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Select prescription';
+  prescriptionItemPrescriptionSelect.appendChild(placeholder);
+
+  rows.forEach((row) => {
+    const option = document.createElement('option');
+    option.value = row.id;
+    option.textContent = `${row.prescribed_date} - ${row.patient_code} ${row.first_name} ${row.last_name}`;
+    prescriptionItemPrescriptionSelect.appendChild(option);
+  });
+}
+
+async function loadPrescriptionItems() {
+  const rows = await window.api.listPrescriptionItems({ actor: currentUser || null });
+  prescriptionItemsTableBody.innerHTML = '';
+  rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.medicine_name}</td>
+      <td>${row.dosage || ''}</td>
+      <td>${row.frequency || ''}</td>
+      <td>${row.duration || ''}</td>
+      <td>${row.prescribed_date}</td>
+      <td>${row.patient_code} ${row.first_name} ${row.last_name}</td>
+    `;
+    prescriptionItemsTableBody.appendChild(tr);
+  });
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  statusEl.textContent = 'Saving...';
+
+  const data = Object.fromEntries(new FormData(form).entries());
+  data.actor = currentUser || null;
+  data.actor_id = currentUser ? currentUser.id : null;
+  data.actor_username = currentUser ? currentUser.username : null;
+  const result = await window.api.addPatient(data);
+
+  if (result.ok) {
+    form.reset();
+    statusEl.textContent = `Saved. Patient Code: ${result.patient_code || ''}`;
+    await loadPatients();
+    await loadPatientOptions();
+  } else {
+    statusEl.textContent = 'Failed to save.';
+  }
+});
+
+loginForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  loginStatus.textContent = 'Signing in...';
+  const data = Object.fromEntries(new FormData(loginForm).entries());
+  const result = await window.api.login(data);
+  if (result.ok) {
+    currentUser = result.user;
+    loginStatus.textContent = '';
+    showApp();
+    setAdminVisibility(currentUser.role === 'admin');
+    applyPrivileges(currentUser);
+    await loadUsers();
+    await loadClinicSettings();
+    await loadAllData();
+    await loadWhatsAppDebug();
+  } else {
+    loginStatus.textContent = 'Invalid username or password.';
+  }
+});
+
+logoutBtn.addEventListener('click', () => {
+  if (currentUser) {
+    window.api.logout(currentUser);
+  }
+  currentUser = null;
+  showLogin();
+});
+
+changePasswordBtn.addEventListener('click', () => {
+  changePasswordCard.classList.toggle('hidden');
+});
+
+changePasswordForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!currentUser) return;
+  changePasswordStatus.textContent = 'Updating...';
+  const data = Object.fromEntries(new FormData(changePasswordForm).entries());
+  if (data.new_password !== data.confirm_password) {
+    changePasswordStatus.textContent = 'Passwords do not match.';
+    return;
+  }
+  const result = await window.api.changePassword(
+    currentUser.id,
+    data.new_password,
+    currentUser.username
+  );
+  changePasswordStatus.textContent = result.ok ? 'Password updated.' : 'Failed to update.';
+  if (result.ok) changePasswordForm.reset();
+});
+userForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  userStatus.textContent = 'Saving...';
+  const formData = new FormData(userForm);
+  const data = Object.fromEntries(formData.entries());
+  const privileges = formData.getAll('privileges').map((p) => p.trim()).filter(Boolean);
+  const payload = {
+    username: data.username,
+    password: data.password,
+    role: data.role,
+    active: data.active === '1',
+    privileges,
+    actor_id: currentUser ? currentUser.id : null,
+    actor_username: currentUser ? currentUser.username : null,
+    actor: currentUser || null
+  };
+  const result = await window.api.addUser(payload);
+  if (result.ok) {
+    userForm.reset();
+    userStatus.textContent = 'User created.';
+    await loadUsers();
+  } else {
+    userStatus.textContent = result.error || 'Failed to create user.';
+  }
+});
+
+usersTable.addEventListener('click', async (e) => {
+  const target = e.target;
+  if (!(target instanceof HTMLElement)) return;
+  const action = target.getAttribute('data-action');
+  const id = Number(target.getAttribute('data-id'));
+  if (!action || !id) return;
+
+  if (action === 'reset') {
+    const newPassword = window.prompt('Enter new password');
+    if (!newPassword) return;
+    await window.api.resetUserPassword(id, newPassword, { actor: currentUser || null });
+    await loadUsers();
+    return;
+  }
+  if (action === 'toggle') {
+    const active = target.getAttribute('data-active') === '1';
+    const role = target.getAttribute('data-role') || 'staff';
+    const privilegesRaw = target.getAttribute('data-privileges') || '';
+    let privileges = null;
+    try {
+      privileges = privilegesRaw ? JSON.parse(privilegesRaw) : null;
+    } catch {
+      privileges = null;
+    }
+    await window.api.updateUser(id, {
+      role,
+      active: !active,
+      privileges,
+      actor_id: currentUser ? currentUser.id : null,
+      actor_username: currentUser ? currentUser.username : null,
+      actor: currentUser || null
+    });
+    await loadUsers();
+    return;
+  }
+  if (action === 'delete') {
+    const ok = window.confirm('Delete this user?');
+    if (!ok) return;
+    await window.api.deleteUser(id, { actor: currentUser || null });
+    await loadUsers();
+  }
+});
+
+if (auditForm) {
+  auditForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    auditStatus.textContent = 'Loading...';
+    const data = Object.fromEntries(new FormData(auditForm).entries());
+    data.actor = currentUser;
+    const rows = await window.api.listAuditLogs(data);
+    auditTable.innerHTML = '';
+    rows.forEach((row) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${row.created_at}</td>
+        <td>${row.username || ''}</td>
+        <td>${row.action}</td>
+        <td>${row.details || ''}</td>
+      `;
+      auditTable.appendChild(tr);
+    });
+    auditStatus.textContent = `${rows.length} logs`;
+  });
+}
+
+if (whatsappTestForm) {
+  whatsappTestForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    whatsappTestStatus.textContent = 'Sending...';
+    const data = Object.fromEntries(new FormData(whatsappTestForm).entries());
+    data.actor_id = currentUser ? currentUser.id : null;
+    data.actor_username = currentUser ? currentUser.username : null;
+    const result = await window.api.testWhatsApp(data);
+    if (result.ok) {
+      whatsappTestStatus.textContent = `Sent (${result.status})`;
+    } else {
+      whatsappTestStatus.textContent = result.error || `Failed (${result.status || ''})`;
+    }
+  });
+}
+
+if (clinicForm) {
+  clinicForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    clinicStatus.textContent = 'Saving...';
+    const data = Object.fromEntries(new FormData(clinicForm).entries());
+    data.actor = currentUser;
+    const result = await window.api.updateClinicSettings(data);
+    clinicStatus.textContent = result.ok ? 'Saved.' : (result.error || 'Failed.');
+  });
+}
+
+async function loadWhatsAppDebug() {
+  if (!whatsappDebug) return;
+  const status = await window.api.debugWhatsApp();
+  whatsappDebug.textContent = `Token loaded: ${status.tokenLoaded ? 'Yes' : 'No'} | Phone ID loaded: ${status.phoneNumberIdLoaded ? 'Yes' : 'No'} | Template: ${status.templateName || 'n/a'} (${status.templateLang || 'n/a'})`;
+}
+
+doctorForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  doctorStatusEl.textContent = 'Saving...';
+  const data = Object.fromEntries(new FormData(doctorForm).entries());
+  data.actor = currentUser || null;
+  data.actor_id = currentUser ? currentUser.id : null;
+  data.actor_username = currentUser ? currentUser.username : null;
+  const result = await window.api.addDoctor(data);
+  if (result.ok) {
+    doctorForm.reset();
+    doctorStatusEl.textContent = `Saved. Doctor Code: ${result.doctor_code || ''}`;
+    await loadDoctors();
+    await loadDoctorOptions();
+  } else {
+    doctorStatusEl.textContent = 'Failed to save.';
+  }
+});
+
+tableBody.addEventListener('click', async (e) => {
+  const target = e.target;
+  if (!(target instanceof HTMLElement)) return;
+  const action = target.getAttribute('data-action');
+  const id = target.getAttribute('data-id');
+  if (!action || !id) return;
+
+  if (action === 'delete') {
+    const ok = window.confirm('Delete this patient? This will remove related visits and records.');
+    if (!ok) return;
+    const result = await window.api.deletePatient(Number(id), { actor: currentUser || null });
+    if (result.ok) {
+      await loadPatients();
+      await loadPatientOptions();
+    }
+    return;
+  }
+
+  const patient = await window.api.getPatient(Number(id));
+  if (!patient) return;
+  fillPatientDetailForm(patient);
+  if (action === 'view') {
+    setPatientDetailReadonly(true);
+  } else {
+    setPatientDetailReadonly(false);
+  }
+});
+
+function fillPatientDetailForm(patient) {
+  patientDetailForm.id.value = patient.id;
+  patientDetailForm.patient_code.value = patient.patient_code || '';
+  patientDetailForm.first_name.value = patient.first_name || '';
+  patientDetailForm.last_name.value = patient.last_name || '';
+  patientDetailForm.gender.value = patient.gender || '';
+  patientDetailForm.date_of_birth.value = patient.date_of_birth || '';
+  patientDetailForm.phone.value = patient.phone || '';
+  patientDetailForm.email.value = patient.email || '';
+  patientDetailForm.address.value = patient.address || '';
+  patientDetailForm.emergency_contact_name.value = patient.emergency_contact_name || '';
+  patientDetailForm.emergency_contact_phone.value = patient.emergency_contact_phone || '';
+  patientDetailForm.allergies.value = patient.allergies || '';
+  patientDetailForm.notes.value = patient.notes || '';
+  patientDetailStatus.textContent = '';
+}
+
+function setPatientDetailReadonly(isReadonly) {
+  const fields = [
+    'first_name', 'last_name', 'gender', 'date_of_birth', 'phone', 'email',
+    'address', 'emergency_contact_name', 'emergency_contact_phone',
+    'allergies', 'notes'
+  ];
+  fields.forEach((name) => {
+    const el = patientDetailForm[name];
+    if (!el) return;
+    el.readOnly = isReadonly;
+    if (el.tagName === 'SELECT') {
+      el.disabled = isReadonly;
+    }
+  });
+}
+
+patientDetailForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = Number(patientDetailForm.id.value);
+  if (!id) return;
+  patientDetailStatus.textContent = 'Updating...';
+  const data = Object.fromEntries(new FormData(patientDetailForm).entries());
+  data.actor = currentUser || null;
+  data.actor_id = currentUser ? currentUser.id : null;
+  data.actor_username = currentUser ? currentUser.username : null;
+  const result = await window.api.updatePatient(id, data);
+  if (result.ok) {
+    patientDetailStatus.textContent = 'Updated.';
+    await loadPatients();
+    await loadPatientOptions();
+  } else {
+    patientDetailStatus.textContent = 'Failed to update.';
+  }
+});
+
+deletePatientBtn.addEventListener('click', async () => {
+  const id = Number(patientDetailForm.id.value);
+  if (!id) return;
+  const ok = window.confirm('Delete this patient? This will remove related visits and records.');
+  if (!ok) return;
+  const result = await window.api.deletePatient(id, { actor: currentUser || null });
+  if (result.ok) {
+    patientDetailForm.reset();
+    patientDetailStatus.textContent = 'Deleted.';
+    await loadPatients();
+    await loadPatientOptions();
+  }
+});
+
+visitPhoneSearchBtn.addEventListener('click', async () => {
+  const query = visitPhoneSearchInput.value.trim();
+  if (!query) {
+    await loadPatientOptions();
+    visitPhoneSearchStatus.textContent = 'Showing all patients.';
+    return;
+  }
+
+  const matches = await window.api.findPatientsByPhoneOrName(query, { actor: currentUser || null });
+  visitPatientSelect.innerHTML = '';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Select patient';
+  visitPatientSelect.appendChild(placeholder);
+
+  matches.forEach((row) => {
+    const option = document.createElement('option');
+    option.value = row.id;
+    option.textContent = `${row.patient_code} - ${row.first_name} ${row.last_name} (${row.phone || ''})`;
+    visitPatientSelect.appendChild(option);
+  });
+
+  if (matches.length === 0) {
+    visitPhoneSearchStatus.textContent = 'No patient found for this mobile number.';
+  } else if (matches.length === 1) {
+    visitPatientSelect.value = String(matches[0].id);
+    visitPhoneSearchStatus.textContent = 'Patient selected.';
+  } else {
+    visitPhoneSearchStatus.textContent = `${matches.length} patients found. Select one.`;
+  }
+});
+
+appointmentsTableBody.addEventListener('change', async (e) => {
+  const target = e.target;
+  if (!(target instanceof HTMLSelectElement)) return;
+  const id = Number(target.getAttribute('data-appointment-id'));
+  if (!id) return;
+  await window.api.updateAppointmentStatus(id, target.value, { actor: currentUser || null });
+  await loadAppointments();
+});
+
+appointmentsTableBody.addEventListener('click', async (e) => {
+  const target = e.target;
+  if (!(target instanceof HTMLElement)) return;
+  if (target.getAttribute('data-action') !== 'reminder') return;
+  if (!currentUser) return;
+  appointmentReminderStatus.textContent = 'Sending reminder...';
+  const payload = {
+    actor: currentUser,
+    patient_name: target.getAttribute('data-patient-name') || '',
+    appointment_date: target.getAttribute('data-appointment-date') || '',
+    appointment_time: target.getAttribute('data-appointment-time') || '',
+    doctor_name: target.getAttribute('data-doctor-name') || '',
+    phone: target.getAttribute('data-phone') || ''
+  };
+  const result = await window.api.sendAppointmentReminder(payload);
+  appointmentReminderStatus.textContent = result.ok
+    ? 'Reminder sent.'
+    : (result.error || `Failed (${result.status || ''})`);
+});
+
+printInvoiceBtn.addEventListener('click', async () => {
+  const id = Number(invoicePrintSelect.value);
+  if (!id) {
+    invoicePrintStatus.textContent = 'Select an invoice first.';
+    return;
+  }
+  invoicePrintStatus.textContent = 'Printing...';
+  const result = await window.api.printInvoice(id);
+  invoicePrintStatus.textContent = result.ok ? 'Print opened.' : (result.error || 'Print failed.');
+});
+
+saveInvoicePdfBtn.addEventListener('click', async () => {
+  const id = Number(invoicePrintSelect.value);
+  if (!id) {
+    invoicePrintStatus.textContent = 'Select an invoice first.';
+    return;
+  }
+  invoicePrintStatus.textContent = 'Saving PDF...';
+  const result = await window.api.saveInvoicePdf(id);
+  invoicePrintStatus.textContent = result.ok ? 'PDF saved.' : (result.error || 'Save failed.');
+});
+
+printPrescriptionBtn.addEventListener('click', async () => {
+  const id = Number(prescriptionPrintSelect.value);
+  if (!id) {
+    prescriptionPrintStatus.textContent = 'Select a prescription first.';
+    return;
+  }
+  prescriptionPrintStatus.textContent = 'Printing...';
+  const result = await window.api.printPrescription(id);
+  prescriptionPrintStatus.textContent = result.ok ? 'Print opened.' : (result.error || 'Print failed.');
+});
+
+savePrescriptionPdfBtn.addEventListener('click', async () => {
+  const id = Number(prescriptionPrintSelect.value);
+  if (!id) {
+    prescriptionPrintStatus.textContent = 'Select a prescription first.';
+    return;
+  }
+  prescriptionPrintStatus.textContent = 'Saving PDF...';
+  const result = await window.api.savePrescriptionPdf(id);
+  prescriptionPrintStatus.textContent = result.ok ? 'PDF saved.' : (result.error || 'Save failed.');
+});
+
+patientReportForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  patientReportStatus.textContent = 'Generating...';
+  const data = Object.fromEntries(new FormData(patientReportForm).entries());
+  data.actor = currentUser || null;
+  const rows = await window.api.reportPatients(data);
+  patientReportTable.innerHTML = '';
+  rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.patient_code}</td>
+      <td>${row.first_name} ${row.last_name}</td>
+      <td>${row.gender || ''}</td>
+      <td>${row.date_of_birth || ''}</td>
+      <td>${row.phone || ''}</td>
+      <td>${row.email || ''}</td>
+      <td>${row.created_at || ''}</td>
+    `;
+    patientReportTable.appendChild(tr);
+  });
+  patientReportStatus.textContent = `${rows.length} records`;
+});
+
+appointmentReportForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  appointmentReportStatus.textContent = 'Generating...';
+  const data = Object.fromEntries(new FormData(appointmentReportForm).entries());
+  data.actor = currentUser || null;
+  const rows = await window.api.reportAppointments(data);
+  appointmentReportTable.innerHTML = '';
+  rows.forEach((row) => {
+    const doctorName = row.doctor_code
+      ? `${row.doctor_code} ${row.doctor_first_name || ''} ${row.doctor_last_name || ''}`.trim()
+      : '';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.appointment_date}</td>
+      <td>${row.appointment_time || ''}</td>
+      <td>${row.patient_code} ${row.first_name} ${row.last_name}</td>
+      <td>${doctorName}</td>
+      <td>${row.reason || ''}</td>
+      <td>${row.status || ''}</td>
+    `;
+    appointmentReportTable.appendChild(tr);
+  });
+  appointmentReportStatus.textContent = `${rows.length} records`;
+});
+visitForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  visitStatusEl.textContent = 'Saving...';
+
+  const data = Object.fromEntries(new FormData(visitForm).entries());
+  data.actor = currentUser || null;
+  data.actor_id = currentUser ? currentUser.id : null;
+  data.actor_username = currentUser ? currentUser.username : null;
+  const result = await window.api.addVisit(data);
+
+  if (result.ok) {
+    visitForm.reset();
+    visitStatusEl.textContent = 'Saved.';
+    await loadVisits();
+    await loadVisitOptions();
+  } else {
+    visitStatusEl.textContent = 'Failed to save.';
+  }
+});
+
+treatmentForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  treatmentStatusEl.textContent = 'Saving...';
+
+  const data = Object.fromEntries(new FormData(treatmentForm).entries());
+  const result = await window.api.addTreatment(data);
+
+  if (result.ok) {
+    treatmentForm.reset();
+    treatmentStatusEl.textContent = 'Saved.';
+    await loadTreatments();
+  } else {
+    treatmentStatusEl.textContent = 'Failed to save.';
+  }
+});
+
+appointmentForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  appointmentStatusEl.textContent = 'Saving...';
+
+  const data = Object.fromEntries(new FormData(appointmentForm).entries());
+  data.actor = currentUser || null;
+  data.actor_id = currentUser ? currentUser.id : null;
+  data.actor_username = currentUser ? currentUser.username : null;
+  const result = await window.api.addAppointment(data);
+
+  if (result.ok) {
+    appointmentForm.reset();
+    appointmentStatusEl.textContent = 'Saved.';
+    await loadAppointments();
+  } else {
+    appointmentStatusEl.textContent = 'Failed to save.';
+  }
+});
+
+invoiceForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  invoiceStatusEl.textContent = 'Saving...';
+
+  const data = Object.fromEntries(new FormData(invoiceForm).entries());
+  data.actor = currentUser || null;
+  data.actor_id = currentUser ? currentUser.id : null;
+  data.actor_username = currentUser ? currentUser.username : null;
+  const result = await window.api.addInvoice(data);
+
+  if (result.ok) {
+    invoiceForm.reset();
+    invoiceStatusEl.textContent = 'Saved.';
+    await loadInvoices();
+    await loadInvoiceOptions();
+  } else {
+    invoiceStatusEl.textContent = 'Failed to save.';
+  }
+});
+
+invoiceItemForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  invoiceItemStatusEl.textContent = 'Saving...';
+
+  const data = Object.fromEntries(new FormData(invoiceItemForm).entries());
+  data.actor = currentUser || null;
+  data.actor_id = currentUser ? currentUser.id : null;
+  data.actor_username = currentUser ? currentUser.username : null;
+  const result = await window.api.addInvoiceItem(data);
+
+  if (result.ok) {
+    invoiceItemForm.reset();
+    invoiceItemStatusEl.textContent = 'Saved.';
+    await loadInvoiceItems();
+  } else {
+    invoiceItemStatusEl.textContent = 'Failed to save.';
+  }
+});
+
+paymentForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  paymentStatusEl.textContent = 'Saving...';
+
+  const data = Object.fromEntries(new FormData(paymentForm).entries());
+  data.actor = currentUser || null;
+  data.actor_id = currentUser ? currentUser.id : null;
+  data.actor_username = currentUser ? currentUser.username : null;
+  const result = await window.api.addPayment(data);
+
+  if (result.ok) {
+    paymentForm.reset();
+    paymentStatusEl.textContent = 'Saved.';
+    await loadPayments();
+  } else {
+    paymentStatusEl.textContent = 'Failed to save.';
+  }
+});
+
+prescriptionForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  prescriptionStatusEl.textContent = 'Saving...';
+
+  const data = Object.fromEntries(new FormData(prescriptionForm).entries());
+  data.actor = currentUser || null;
+  data.actor_id = currentUser ? currentUser.id : null;
+  data.actor_username = currentUser ? currentUser.username : null;
+  const result = await window.api.addPrescription(data);
+
+  if (result.ok) {
+    prescriptionForm.reset();
+    prescriptionStatusEl.textContent = 'Saved.';
+    await loadPrescriptions();
+    await loadPrescriptionOptions();
+  } else {
+    prescriptionStatusEl.textContent = 'Failed to save.';
+  }
+});
+
+prescriptionItemForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  prescriptionItemStatusEl.textContent = 'Saving...';
+
+  const data = Object.fromEntries(new FormData(prescriptionItemForm).entries());
+  data.actor = currentUser || null;
+  data.actor_id = currentUser ? currentUser.id : null;
+  data.actor_username = currentUser ? currentUser.username : null;
+  const result = await window.api.addPrescriptionItem(data);
+
+  if (result.ok) {
+    prescriptionItemForm.reset();
+    prescriptionItemStatusEl.textContent = 'Saved.';
+    await loadPrescriptionItems();
+  } else {
+    prescriptionItemStatusEl.textContent = 'Failed to save.';
+  }
+});
+
+showLogin();
+async function loadAllData() {
+  if (canAccessSection('patients')) {
+    await loadPatients();
+    await loadPatientOptions();
+  }
+  if (canAccessSection('visits')) {
+    await loadVisits();
+    await loadVisitOptions();
+  }
+  if (canAccessSection('treatments')) {
+    await loadTreatments();
+  }
+  if (canAccessSection('appointments')) {
+    await loadAppointments();
+  }
+  if (canAccessSection('billing')) {
+    await loadInvoices();
+    await loadInvoiceOptions();
+    await loadInvoiceItems();
+    await loadPayments();
+  }
+  if (canAccessSection('prescriptions')) {
+    await loadPrescriptions();
+    await loadPrescriptionOptions();
+    await loadPrescriptionItems();
+  }
+  if (canAccessSection('doctors')) {
+    await loadDoctors();
+    await loadDoctorOptions();
+  }
+}
