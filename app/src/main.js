@@ -628,8 +628,13 @@ ipcMain.handle('clinic:update', async (_event, payload) => {
 });
 
 ipcMain.handle('invoices:list', async (_event, payload) => {
-  ensurePrivilege(payload && payload.actor, 'billing');
-  return listInvoices();
+  try {
+    ensurePrivilege(payload && payload.actor, 'billing');
+    return listInvoices();
+  } catch (err) {
+    dialog.showErrorBox('Access denied', 'You do not have permission to view invoices. Sign in as an admin or a user with billing privileges.');
+    return { ok: false, error: err.message };
+  }
 });
 
 ipcMain.handle('invoices:add', async (_event, payload) => {

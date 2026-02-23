@@ -17,21 +17,45 @@ body {
   font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
   background: var(--bg);
   color: var(--text);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
 }
 
 header {
-  padding: 24px 32px 8px;
+  padding: 16px 32px;
+  border-bottom: 2px solid var(--border);
+  text-align: center;
 }
 
 header .brand {
   display: flex;
   align-items: center;
-  gap: 16px;
+  justify-content: center;
+  width: 100%;
 }
 
-header img {
-  height: 46px;
+header .header-logo {
+  height: 120px;
   width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+header .header-tagline {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+header .header-tagline a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+header .header-tagline a:hover {
+  text-decoration: underline;
 }
 
 header h1 { margin: 0 0 4px; }
@@ -75,7 +99,7 @@ main {
 
 .login-card {
   max-width: 520px;
-  margin: 24px 32px;
+  margin: auto;
 }
 
 .login-logo {

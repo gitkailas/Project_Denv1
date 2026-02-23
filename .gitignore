@@ -9,4 +9,4 @@ yarn-error.log
 
 # Electron binaries (just in case)
 **/node_modules/**/Electron.app/
-**/node_modules/**/electron/dist/repo-mirror.git/
+**/node_modules/**/electron/dist/
