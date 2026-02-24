@@ -1,0 +1,49 @@
+pull the repo to the folder C:\Users\kaila\OneDrive\Documents\Project_Den
+repo: https://github/vishnuprakash406\Project_Denv1 and explain the project details. I need to modify it further.
+
+-----------------------------------------
+Currently all the features are appearing in the same page, one below the other.
+
+features:
+Home
+Patients
+Visits
+Treatments
+Appointments
+Doctors
+Reports
+Billing
+Prescriptions
+
+Rearrange the features in such a way that these features should appear on the left hand side. Upon clicking each feature, the details (to fill the form and other options) should appear on the right side of the options. Keep the UI neat, clean and user friendly as it is now.
+
+------------------------------------------
+
+The rearrangement did not work as I expected. I found a couple of issues.
+
+First issue:
+The login console is not appearing in the center(attached screenshot for reference). Make it appear in the center of the screen.
+Please fix this layout isssue first.
+
+------------------------------------------
+
+Login card is still appearing a bit right hand side (attached screenshot for reference). Move it slightly more to the left hand side to the center of the screen. Do not change the vertical position.
+
+------------------------------------------
+
+Great! Login card alignment now seems centered.
+
+Next issue:
+
+When I click on a feature, say 'Visits', all other features are disappearing from the left-hand side panel (Attached image for reference). All other features should still be visible there, so that the user can navigate to those features by clicking on them. Modify the application code to fix this issue.
+
+--------------------------------------------
+
+Great! It is working now as expected. But the alignment seems a bit out of order.
+For example, when I click the 'Visits' feature, It appears on the right hand side panel, but leaves some blank space at the top (Attached screenshot for reference). This blank space is not needed, that is it should appear at the top of the screen. Modify the code to make this change.
+
+--------------------------------------------
+
+The alignment is fixed for all the features except the 'Home' feature.
+When logging in initially, I land in the 'Home' feature. But the right hand side panel appear as a white screen (Attached image for reference). When I scroll down the features are appearing one below the other.
+

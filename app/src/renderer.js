@@ -9,7 +9,7 @@ const loginForm = document.getElementById('loginForm');
 const loginStatus = document.getElementById('loginStatus');
 const appMain = document.getElementById('appMain');
 const appHeader = document.getElementById('appHeader');
-const appNav = document.getElementById('appNav');
+const appSidebar = document.getElementById('appSidebar');
 const logoutBtn = document.getElementById('logoutBtn');
 const changePasswordBtn = document.getElementById('changePasswordBtn');
 const adminSections = document.querySelectorAll('.admin-only');
@@ -119,16 +119,21 @@ function showApp() {
   loginCard.classList.add('hidden');
   appMain.classList.remove('hidden');
   appHeader.classList.remove('hidden');
-  appNav.classList.remove('hidden');
+  appSidebar.classList.remove('hidden');
   changePasswordCard.classList.add('hidden');
+  document.body.classList.remove('login-mode');
+  location.hash = 'home';
 }
 
 function showLogin() {
   loginCard.classList.remove('hidden');
   changePasswordCard.classList.add('hidden');
-  appMain.classList.add('hidden');
+  appMain.classList.remove('hidden');
   appHeader.classList.add('hidden');
-  appNav.classList.add('hidden');
+  appSidebar.classList.add('hidden');
+  document.querySelectorAll('[data-section]').forEach(el => el.classList.add('hidden'));
+  loginCard.classList.remove('hidden');
+  document.body.classList.add('login-mode');
 }
 
 function setAdminVisibility(isAdmin) {
@@ -143,7 +148,7 @@ function setAdminVisibility(isAdmin) {
 
 function applyPrivileges(user) {
   const allSections = document.querySelectorAll('[data-section]');
-  const navLinks = appNav.querySelectorAll('[data-section]');
+  const navLinks = appSidebar.querySelectorAll('.nav-item');
   const fullAccess = user.role === 'admin' || (user.privileges && user.privileges.full_access);
   const allowed = new Set();
 
@@ -1151,6 +1156,83 @@ prescriptionItemForm.addEventListener('submit', async (e) => {
 });
 
 showLogin();
+
+function handleNavigation() {
+  const hash = location.hash.slice(1) || 'home';
+  const allSections = document.querySelectorAll('[data-section]');
+  const navItems = document.querySelectorAll('#appSidebar .nav-item');
+  
+  // Always show sidebar and nav items
+  document.getElementById('appSidebar').classList.remove('hidden');
+  
+  allSections.forEach(section => {
+    if (section.id === hash || section.getAttribute('data-section') === hash) {
+      section.classList.remove('hidden');
+    } else {
+      section.classList.add('hidden');
+    }
+  });
+  
+  navItems.forEach(item => {
+    const section = item.getAttribute('data-section');
+    if (section === hash) {
+      item.classList.add('active');
+    } else {
+      item.classList.remove('active');
+    }
+  });
+  
+  // Show all nav items (don't hide based on section)
+  navItems.forEach(item => {
+    item.classList.remove('hidden');
+  });
+  
+  if (hash === 'patients') {
+    document.querySelectorAll('[data-section="patients"]').forEach(el => el.classList.remove('hidden'));
+  }
+  if (hash === 'visits') {
+    document.querySelectorAll('[data-section="visits"]').forEach(el => el.classList.remove('hidden'));
+  }
+  if (hash === 'treatments') {
+    document.querySelectorAll('[data-section="treatments"]').forEach(el => el.classList.remove('hidden'));
+  }
+  if (hash === 'appointments') {
+    document.querySelectorAll('[data-section="appointments"]').forEach(el => el.classList.remove('hidden'));
+  }
+  if (hash === 'doctors') {
+    document.querySelectorAll('[data-section="doctors"]').forEach(el => el.classList.remove('hidden'));
+  }
+  if (hash === 'billing') {
+    document.querySelectorAll('[data-section="billing"]').forEach(el => el.classList.remove('hidden'));
+  }
+  if (hash === 'prescriptions') {
+    document.querySelectorAll('[data-section="prescriptions"]').forEach(el => el.classList.remove('hidden'));
+  }
+  if (hash === 'reports') {
+    document.querySelectorAll('[data-section="reports"]').forEach(el => el.classList.remove('hidden'));
+  }
+}
+
+window.addEventListener('hashchange', handleNavigation);
+
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', (e) => {
+    e.preventDefault();
+    const section = item.getAttribute('data-section');
+    location.hash = section;
+  });
+});
+
+document.querySelectorAll('.home-card').forEach(card => {
+  card.addEventListener('click', (e) => {
+    e.preventDefault();
+    const href = card.getAttribute('href');
+    if (href) {
+      location.hash = href.slice(1);
+    }
+  });
+});
+
 async function loadAllData() {
   if (canAccessSection('patients')) {
     await loadPatients();
@@ -1181,4 +1263,8 @@ async function loadAllData() {
     await loadDoctors();
     await loadDoctorOptions();
   }
+
+  showLogin();
 }
+
+

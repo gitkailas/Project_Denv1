@@ -7,972 +7,1013 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header id="appHeader" class="hidden">
-    <div class="brand">
-      <img src="../assets/HEADER_LOGO.png" alt="Health7 Dental Care Logo" class="header-logo" />
-    </div>
-    <p class="header-tagline">Patient management application provided by <a href="https://theaiq.net/" target="_blank">theAIQ</a></p>
-  </header>
-
-  <nav class="top-nav hidden" id="appNav">
-    <a href="#home" data-section="home">Home</a>
-    <a href="#patients" data-section="patients">Patients</a>
-    <a href="#visits" data-section="visits">Visits</a>
-    <a href="#treatments" data-section="treatments">Treatments</a>
-    <a href="#appointments" data-section="appointments">Appointments</a>
-    <a href="#doctors" data-section="doctors">Doctors</a>
-    <a href="#reports" data-section="reports">Reports</a>
-    <a href="#billing" data-section="billing">Billing</a>
-    <a href="#prescriptions" data-section="prescriptions">Prescriptions</a>
-    <button type="button" id="changePasswordBtn" class="link-btn">Change Password</button>
-    <button type="button" id="logoutBtn" class="link-btn">Logout</button>
-  </nav>
-
-  <section class="card login-card" id="loginCard">
-    <div class="login-logo">
-      <img src="../assets/LOGO.jpeg" alt="Dental Care Logo" />
-    </div>
-    <h2>Login</h2>
-    <form id="loginForm">
-      <div class="grid">
-        <label>
-          Username
-          <input name="username" required />
-        </label>
-        <label>
-          Password
-          <input name="password" type="password" required />
-        </label>
+  <div class="app-container">
+    <aside class="sidebar hidden" id="appSidebar">
+      <div class="sidebar-header">
+        <img src="../assets/LOGO.jpeg" alt="Logo" class="sidebar-logo" />
       </div>
-      <button type="submit">Sign In</button>
-      <span id="loginStatus"></span>
-    </form>
-  </section>
-
-  <section class="card hidden" id="changePasswordCard">
-    <h2>Change Password</h2>
-    <form id="changePasswordForm">
-      <div class="grid">
-        <label>
-          New Password
-          <input name="new_password" type="password" required />
-        </label>
-        <label>
-          Confirm Password
-          <input name="confirm_password" type="password" required />
-        </label>
+      <nav class="sidebar-nav">
+        <a href="#home" data-section="home" class="nav-item active">
+          <span class="nav-icon">&#8962;</span>
+          <span>Home</span>
+        </a>
+        <a href="#patients" data-section="patients" class="nav-item">
+          <span class="nav-icon">&#128100;</span>
+          <span>Patients</span>
+        </a>
+        <a href="#visits" data-section="visits" class="nav-item">
+          <span class="nav-icon">&#128197;</span>
+          <span>Visits</span>
+        </a>
+        <a href="#treatments" data-section="treatments" class="nav-item">
+          <span class="nav-icon">&#128138;</span>
+          <span>Treatments</span>
+        </a>
+        <a href="#appointments" data-section="appointments" class="nav-item">
+          <span class="nav-icon">&#128221;</span>
+          <span>Appointments</span>
+        </a>
+        <a href="#doctors" data-section="doctors" class="nav-item">
+          <span class="nav-icon">&#129658;</span>
+          <span>Doctors</span>
+        </a>
+        <a href="#reports" data-section="reports" class="nav-item">
+          <span class="nav-icon">&#128202;</span>
+          <span>Reports</span>
+        </a>
+        <a href="#billing" data-section="billing" class="nav-item">
+          <span class="nav-icon">&#128179;</span>
+          <span>Billing</span>
+        </a>
+        <a href="#prescriptions" data-section="prescriptions" class="nav-item">
+          <span class="nav-icon">&#128196;</span>
+          <span>Prescriptions</span>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <button type="button" id="changePasswordBtn" class="sidebar-btn">Change Password</button>
+        <button type="button" id="logoutBtn" class="sidebar-btn">Logout</button>
       </div>
-      <button type="submit">Update Password</button>
-      <span id="changePasswordStatus"></span>
-    </form>
-  </section>
+    </aside>
 
-  <main id="appMain" class="hidden">
-    <section class="card" id="home" data-section="home">
-      <h2>Home</h2>
-      <div class="home-grid">
-        <a class="home-card" href="#patients">
-          <h3>Patients</h3>
-          <p id="statPatients">0 records</p>
-        </a>
-        <a class="home-card" href="#visits">
-          <h3>Visits</h3>
-          <p id="statVisits">0 records</p>
-        </a>
-        <a class="home-card" href="#treatments">
-          <h3>Treatments</h3>
-          <p id="statTreatments">0 records</p>
-        </a>
-        <a class="home-card" href="#appointments">
-          <h3>Appointments</h3>
-          <p id="statAppointments">0 records</p>
-        </a>
-        <a class="home-card" href="#doctors">
-          <h3>Doctors</h3>
-          <p id="statDoctors">0 records</p>
-        </a>
-        <a class="home-card" href="#reports">
-          <h3>Reports</h3>
-          <p>Patient data & Appointments</p>
-        </a>
-        <a class="home-card" href="#billing">
-          <h3>Billing</h3>
-          <p id="statInvoices">0 invoices</p>
-        </a>
-        <a class="home-card" href="#prescriptions">
-          <h3>Prescriptions</h3>
-          <p id="statPrescriptions">0 records</p>
-        </a>
-      </div>
-    </section>
-
-    <section class="card" id="patients" data-section="patients">
-      <h2>Add Patient</h2>
-      <form id="patientForm">
-        <div class="grid">
-          <label>
-            Patient Code
-            <input name="patient_code" placeholder="Auto-generated" readonly />
-          </label>
-          <label>
-            First Name
-            <input name="first_name" required />
-          </label>
-          <label>
-            Last Name
-            <input name="last_name" required />
-          </label>
-          <label>
-            Gender
-            <select name="gender">
-              <option value="">Select</option>
-              <option>Female</option>
-              <option>Male</option>
-              <option>Other</option>
-            </select>
-          </label>
-          <label>
-            Date of Birth
-            <input name="date_of_birth" type="date" />
-          </label>
-          <label>
-            Phone
-            <input name="phone" type="tel" />
-          </label>
-          <label>
-            Email
-            <input name="email" type="email" />
-          </label>
-          <label class="full">
-            Address
-            <input name="address" />
-          </label>
-          <label>
-            Emergency Contact Name
-            <input name="emergency_contact_name" />
-          </label>
-          <label>
-            Emergency Contact Phone
-            <input name="emergency_contact_phone" type="tel" />
-          </label>
-          <label class="full">
-            Allergies
-            <input name="allergies" />
-          </label>
-          <label class="full">
-            Notes
-            <textarea name="notes" rows="3"></textarea>
-          </label>
+    <main class="main-content">
+      <header class="top-header hidden" id="appHeader">
+        <div class="header-brand">
+          <img src="../assets/HEADER_LOGO.png" alt="Health7 Dental Care Logo" class="header-logo" />
+          <span class="header-title">Dental Hospital PMS</span>
         </div>
-        <button type="submit">Save Patient</button>
-        <span id="status"></span>
-      </form>
-    </section>
+        <p class="header-tagline">Patient management by <a href="https://theaiq.net/" target="_blank">theAIQ</a></p>
+      </header>
 
-    <section class="card" id="visits" data-section="visits">
-      <h2>Add Visit</h2>
-      <form id="visitForm">
-        <div class="grid">
-          <label class="full">
-            Search by Mobile Number or Name
-            <div class="inline">
-              <input id="visitPhoneSearch" type="text" placeholder="Enter mobile number or name" />
-              <button type="button" id="visitPhoneSearchBtn">Search</button>
+      <div id="appMain" class="content-area hidden">
+        <div class="login-wrapper">
+          <section class="card login-card" id="loginCard">
+          <div class="login-logo">
+            <img src="../assets/LOGO.jpeg" alt="Dental Care Logo" />
+          </div>
+          <h2>Login</h2>
+          <form id="loginForm">
+            <div class="grid">
+              <label>
+                Username
+                <input name="username" required />
+              </label>
+              <label>
+                Password
+                <input name="password" type="password" required />
+              </label>
             </div>
-            <span id="visitPhoneSearchStatus" class="muted"></span>
-          </label>
-          <label class="full">
-            Patient
-            <select name="patient_id" id="visitPatient" required></select>
-          </label>
-          <label class="full">
-            Doctor
-            <select name="doctor_id" id="visitDoctor"></select>
-          </label>
-          <label>
-            Visit Date
-            <input name="visit_date" type="date" required />
-          </label>
-          <label>
-            Chief Complaint
-            <input name="chief_complaint" />
-          </label>
-          <label class="full">
-            Diagnosis
-            <input name="diagnosis" />
-          </label>
-          <label class="full">
-            Treatment Plan
-            <input name="treatment_plan" />
-          </label>
-          <label class="full">
-            Notes
-            <textarea name="notes" rows="3"></textarea>
-          </label>
+            <button type="submit">Sign In</button>
+            <span id="loginStatus"></span>
+          </form>
+        </section>
         </div>
-        <button type="submit">Save Visit</button>
-        <span id="visitStatus"></span>
-      </form>
-    </section>
 
-    <section class="card" id="patients-list" data-section="patients">
-      <h2>Recent Patients</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Code</th>
-            <th>Name</th>
-            <th>Gender</th>
-            <th>DOB</th>
-            <th>Phone</th>
-            <th>Created</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody id="patientsTable"></tbody>
-      </table>
-    </section>
+        <section class="card hidden" id="changePasswordCard">
+          <h2>Change Password</h2>
+          <form id="changePasswordForm">
+            <div class="grid">
+              <label>
+                New Password
+                <input name="new_password" type="password" required />
+              </label>
+              <label>
+                Confirm Password
+                <input name="confirm_password" type="password" required />
+              </label>
+            </div>
+            <button type="submit">Update Password</button>
+            <span id="changePasswordStatus"></span>
+          </form>
+        </section>
 
-    <section class="card" id="patient-details" data-section="patients">
-      <h2>Patient Details</h2>
-      <form id="patientDetailForm">
-        <input type="hidden" name="id" />
-        <div class="grid">
-          <label>
-            Patient Code
-            <input name="patient_code" readonly />
-          </label>
-          <label>
-            First Name
-            <input name="first_name" required />
-          </label>
-          <label>
-            Last Name
-            <input name="last_name" required />
-          </label>
-          <label>
-            Gender
-            <select name="gender">
-              <option value="">Select</option>
-              <option>Female</option>
-              <option>Male</option>
-              <option>Other</option>
-            </select>
-          </label>
-          <label>
-            Date of Birth
-            <input name="date_of_birth" type="date" />
-          </label>
-          <label>
-            Phone
-            <input name="phone" type="tel" />
-          </label>
-          <label>
-            Email
-            <input name="email" type="email" />
-          </label>
-          <label class="full">
-            Address
-            <input name="address" />
-          </label>
-          <label>
-            Emergency Contact Name
-            <input name="emergency_contact_name" />
-          </label>
-          <label>
-            Emergency Contact Phone
-            <input name="emergency_contact_phone" type="tel" />
-          </label>
-          <label class="full">
-            Allergies
-            <input name="allergies" />
-          </label>
-          <label class="full">
-            Notes
-            <textarea name="notes" rows="3"></textarea>
-          </label>
-        </div>
-        <button type="submit">Update Patient</button>
-        <span id="patientDetailStatus"></span>
-        <button type="button" id="deletePatientBtn" class="danger">Delete Patient</button>
-      </form>
-    </section>
+        <section class="card" id="home" data-section="home">
+          <h2>Home</h2>
+          <div class="home-grid">
+            <a class="home-card" href="#patients">
+              <h3>Patients</h3>
+              <p id="statPatients">0 records</p>
+            </a>
+            <a class="home-card" href="#visits">
+              <h3>Visits</h3>
+              <p id="statVisits">0 records</p>
+            </a>
+            <a class="home-card" href="#treatments">
+              <h3>Treatments</h3>
+              <p id="statTreatments">0 records</p>
+            </a>
+            <a class="home-card" href="#appointments">
+              <h3>Appointments</h3>
+              <p id="statAppointments">0 records</p>
+            </a>
+            <a class="home-card" href="#doctors">
+              <h3>Doctors</h3>
+              <p id="statDoctors">0 records</p>
+            </a>
+            <a class="home-card" href="#reports">
+              <h3>Reports</h3>
+              <p>Patient data & Appointments</p>
+            </a>
+            <a class="home-card" href="#billing">
+              <h3>Billing</h3>
+              <p id="statInvoices">0 invoices</p>
+            </a>
+            <a class="home-card" href="#prescriptions">
+              <h3>Prescriptions</h3>
+              <p id="statPrescriptions">0 records</p>
+            </a>
+          </div>
+        </section>
 
-    <section class="card" id="visits-list" data-section="visits">
-      <h2>Recent Visits</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Patient</th>
-            <th>Doctor</th>
-            <th>Complaint</th>
-            <th>Diagnosis</th>
-            <th>Plan</th>
-          </tr>
-        </thead>
-        <tbody id="visitsTable"></tbody>
-      </table>
-    </section>
+        <section class="card" id="patients" data-section="patients">
+          <h2>Add Patient</h2>
+          <form id="patientForm">
+            <div class="grid">
+              <label>
+                Patient Code
+                <input name="patient_code" placeholder="Auto-generated" readonly />
+              </label>
+              <label>
+                First Name
+                <input name="first_name" required />
+              </label>
+              <label>
+                Last Name
+                <input name="last_name" required />
+              </label>
+              <label>
+                Gender
+                <select name="gender">
+                  <option value="">Select</option>
+                  <option>Female</option>
+                  <option>Male</option>
+                  <option>Other</option>
+                </select>
+              </label>
+              <label>
+                Date of Birth
+                <input name="date_of_birth" type="date" />
+              </label>
+              <label>
+                Phone
+                <input name="phone" type="tel" />
+              </label>
+              <label>
+                Email
+                <input name="email" type="email" />
+              </label>
+              <label class="full">
+                Address
+                <input name="address" />
+              </label>
+              <label>
+                Emergency Contact Name
+                <input name="emergency_contact_name" />
+              </label>
+              <label>
+                Emergency Contact Phone
+                <input name="emergency_contact_phone" type="tel" />
+              </label>
+              <label class="full">
+                Allergies
+                <input name="allergies" />
+              </label>
+              <label class="full">
+                Notes
+                <textarea name="notes" rows="3"></textarea>
+              </label>
+            </div>
+            <button type="submit">Save Patient</button>
+            <span id="status"></span>
+          </form>
+        </section>
 
-    <section class="card" id="treatments" data-section="treatments">
-      <h2>Add Treatment / Procedure</h2>
-      <form id="treatmentForm">
-        <div class="grid">
-          <label class="full">
-            Visit
-            <select name="visit_id" id="treatmentVisit" required></select>
-          </label>
-          <label>
-            Procedure Name
-            <input name="procedure_name" required />
-          </label>
-          <label>
-            Tooth
-            <input name="tooth" placeholder="e.g., 12" />
-          </label>
-          <label>
-            Cost
-            <input name="cost" type="number" step="0.01" />
-          </label>
-          <label class="full">
-            Notes
-            <textarea name="notes" rows="3"></textarea>
-          </label>
-        </div>
-        <button type="submit">Save Treatment</button>
-        <span id="treatmentStatus"></span>
-      </form>
-    </section>
+        <section class="card" id="visits" data-section="visits">
+          <h2>Add Visit</h2>
+          <form id="visitForm">
+            <div class="grid">
+              <label class="full">
+                Search by Mobile Number or Name
+                <div class="inline">
+                  <input id="visitPhoneSearch" type="text" placeholder="Enter mobile number or name" />
+                  <button type="button" id="visitPhoneSearchBtn">Search</button>
+                </div>
+                <span id="visitPhoneSearchStatus" class="muted"></span>
+              </label>
+              <label class="full">
+                Patient
+                <select name="patient_id" id="visitPatient" required></select>
+              </label>
+              <label class="full">
+                Doctor
+                <select name="doctor_id" id="visitDoctor"></select>
+              </label>
+              <label>
+                Visit Date
+                <input name="visit_date" type="date" required />
+              </label>
+              <label>
+                Chief Complaint
+                <input name="chief_complaint" />
+              </label>
+              <label class="full">
+                Diagnosis
+                <input name="diagnosis" />
+              </label>
+              <label class="full">
+                Treatment Plan
+                <input name="treatment_plan" />
+              </label>
+              <label class="full">
+                Notes
+                <textarea name="notes" rows="3"></textarea>
+              </label>
+            </div>
+            <button type="submit">Save Visit</button>
+            <span id="visitStatus"></span>
+          </form>
+        </section>
 
-    <section class="card" id="treatments-list" data-section="treatments">
-      <h2>Recent Treatments</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Procedure</th>
-            <th>Tooth</th>
-            <th>Cost</th>
-            <th>Visit</th>
-            <th>Patient</th>
-          </tr>
-        </thead>
-        <tbody id="treatmentsTable"></tbody>
-      </table>
-    </section>
+        <section class="card" id="patients-list" data-section="patients">
+          <h2>Recent Patients</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Gender</th>
+                <th>DOB</th>
+                <th>Phone</th>
+                <th>Created</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="patientsTable"></tbody>
+          </table>
+        </section>
 
-    <section class="card" id="appointments" data-section="appointments">
-      <h2>Add Appointment</h2>
-      <form id="appointmentForm">
-        <div class="grid">
-          <label class="full">
-            Patient
-            <select name="patient_id" id="appointmentPatient" required></select>
-          </label>
-          <label class="full">
-            Doctor
-            <select name="doctor_id" id="appointmentDoctor"></select>
-          </label>
-          <label>
-            Appointment Date
-            <input name="appointment_date" type="date" required />
-          </label>
-          <label>
-            Appointment Time
-            <input name="appointment_time" type="time" />
-          </label>
-          <label class="full">
-            Reason
-            <input name="reason" />
-          </label>
-          <label>
-            Status
-            <select name="status">
-              <option value="">Select</option>
-              <option>Scheduled</option>
-              <option>Completed</option>
-              <option>Cancelled</option>
-              <option>No Show</option>
-            </select>
-          </label>
-          <label class="full">
-            Notes
-            <textarea name="notes" rows="3"></textarea>
-          </label>
-        </div>
-        <button type="submit">Save Appointment</button>
-        <span id="appointmentStatus"></span>
-      </form>
-    </section>
+        <section class="card" id="patient-details" data-section="patients">
+          <h2>Patient Details</h2>
+          <form id="patientDetailForm">
+            <input type="hidden" name="id" />
+            <div class="grid">
+              <label>
+                Patient Code
+                <input name="patient_code" readonly />
+              </label>
+              <label>
+                First Name
+                <input name="first_name" required />
+              </label>
+              <label>
+                Last Name
+                <input name="last_name" required />
+              </label>
+              <label>
+                Gender
+                <select name="gender">
+                  <option value="">Select</option>
+                  <option>Female</option>
+                  <option>Male</option>
+                  <option>Other</option>
+                </select>
+              </label>
+              <label>
+                Date of Birth
+                <input name="date_of_birth" type="date" />
+              </label>
+              <label>
+                Phone
+                <input name="phone" type="tel" />
+              </label>
+              <label>
+                Email
+                <input name="email" type="email" />
+              </label>
+              <label class="full">
+                Address
+                <input name="address" />
+              </label>
+              <label>
+                Emergency Contact Name
+                <input name="emergency_contact_name" />
+              </label>
+              <label>
+                Emergency Contact Phone
+                <input name="emergency_contact_phone" type="tel" />
+              </label>
+              <label class="full">
+                Allergies
+                <input name="allergies" />
+              </label>
+              <label class="full">
+                Notes
+                <textarea name="notes" rows="3"></textarea>
+              </label>
+            </div>
+            <button type="submit">Update Patient</button>
+            <span id="patientDetailStatus"></span>
+            <button type="button" id="deletePatientBtn" class="danger">Delete Patient</button>
+          </form>
+        </section>
 
-    <section class="card" id="appointments-list" data-section="appointments">
-      <h2>Upcoming Appointments</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Time</th>
-            <th>Patient</th>
-            <th>Doctor</th>
-            <th>Reason</th>
-            <th>Status</th>
-            <th>Update</th>
-            <th>Reminder</th>
-          </tr>
-        </thead>
-        <tbody id="appointmentsTable"></tbody>
-      </table>
-      <span id="appointmentReminderStatus" class="muted"></span>
-    </section>
+        <section class="card" id="visits-list" data-section="visits">
+          <h2>Recent Visits</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Patient</th>
+                <th>Doctor</th>
+                <th>Complaint</th>
+                <th>Diagnosis</th>
+                <th>Plan</th>
+              </tr>
+            </thead>
+            <tbody id="visitsTable"></tbody>
+          </table>
+        </section>
 
-    <section class="card" id="doctors" data-section="doctors">
-      <h2>Add Doctor</h2>
-      <form id="doctorForm">
-        <div class="grid">
-          <label>
-            Doctor Code
-            <input name="doctor_code" placeholder="Auto-generated" readonly />
-          </label>
-          <label>
-            First Name
-            <input name="first_name" required />
-          </label>
-          <label>
-            Last Name
-            <input name="last_name" required />
-          </label>
-          <label>
-            Specialization
-            <input name="specialization" />
-          </label>
-          <label>
-            Phone
-            <input name="phone" type="tel" />
-          </label>
-          <label>
-            Email
-            <input name="email" type="email" />
-          </label>
-          <label class="full">
-            Notes
-            <textarea name="notes" rows="3"></textarea>
-          </label>
-        </div>
-        <button type="submit">Save Doctor</button>
-        <span id="doctorStatus"></span>
-      </form>
-    </section>
+        <section class="card" id="treatments" data-section="treatments">
+          <h2>Add Treatment / Procedure</h2>
+          <form id="treatmentForm">
+            <div class="grid">
+              <label class="full">
+                Visit
+                <select name="visit_id" id="treatmentVisit" required></select>
+              </label>
+              <label>
+                Procedure Name
+                <input name="procedure_name" required />
+              </label>
+              <label>
+                Tooth
+                <input name="tooth" placeholder="e.g., 12" />
+              </label>
+              <label>
+                Cost
+                <input name="cost" type="number" step="0.01" />
+              </label>
+              <label class="full">
+                Notes
+                <textarea name="notes" rows="3"></textarea>
+              </label>
+            </div>
+            <button type="submit">Save Treatment</button>
+            <span id="treatmentStatus"></span>
+          </form>
+        </section>
 
-    <section class="card" id="doctors-list" data-section="doctors">
-      <h2>Doctors</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Code</th>
-            <th>Name</th>
-            <th>Specialization</th>
-            <th>Phone</th>
-            <th>Email</th>
-          </tr>
-        </thead>
-        <tbody id="doctorsTable"></tbody>
-      </table>
-    </section>
+        <section class="card" id="treatments-list" data-section="treatments">
+          <h2>Recent Treatments</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Procedure</th>
+                <th>Tooth</th>
+                <th>Cost</th>
+                <th>Visit</th>
+                <th>Patient</th>
+              </tr>
+            </thead>
+            <tbody id="treatmentsTable"></tbody>
+          </table>
+        </section>
 
-    <section class="card section-title" id="reports" data-section="reports">
-      <h2>Reports</h2>
-      <p class="muted">Patient data and appointment summary</p>
-    </section>
+        <section class="card" id="appointments" data-section="appointments">
+          <h2>Add Appointment</h2>
+          <form id="appointmentForm">
+            <div class="grid">
+              <label class="full">
+                Patient
+                <select name="patient_id" id="appointmentPatient" required></select>
+              </label>
+              <label class="full">
+                Doctor
+                <select name="doctor_id" id="appointmentDoctor"></select>
+              </label>
+              <label>
+                Appointment Date
+                <input name="appointment_date" type="date" required />
+              </label>
+              <label>
+                Appointment Time
+                <input name="appointment_time" type="time" />
+              </label>
+              <label class="full">
+                Reason
+                <input name="reason" />
+              </label>
+              <label>
+                Status
+                <select name="status">
+                  <option value="">Select</option>
+                  <option>Scheduled</option>
+                  <option>Completed</option>
+                  <option>Cancelled</option>
+                  <option>No Show</option>
+                </select>
+              </label>
+              <label class="full">
+                Notes
+                <textarea name="notes" rows="3"></textarea>
+              </label>
+            </div>
+            <button type="submit">Save Appointment</button>
+            <span id="appointmentStatus"></span>
+          </form>
+        </section>
 
-    <section class="card section-title admin-only hidden" id="admin-section" data-section="admin">
-      <h2>Admin</h2>
-      <p class="muted">User management and privileges</p>
-    </section>
+        <section class="card" id="appointments-list" data-section="appointments">
+          <h2>Upcoming Appointments</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Patient</th>
+                <th>Doctor</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th>Update</th>
+                <th>Reminder</th>
+              </tr>
+            </thead>
+            <tbody id="appointmentsTable"></tbody>
+          </table>
+          <span id="appointmentReminderStatus" class="muted"></span>
+        </section>
 
-    <section class="card admin-only hidden" id="admin-users" data-section="admin">
-      <h2>Create User</h2>
-      <form id="userForm">
-        <div class="grid">
-          <label>
-            Username
-            <input name="username" required />
-          </label>
-          <label>
-            Password
-            <input name="password" type="password" required />
-          </label>
-          <label>
-            Role
-            <select name="role">
-              <option>staff</option>
-              <option>admin</option>
-            </select>
-          </label>
-          <label>
-            Active
-            <select name="active">
-              <option value="1">Yes</option>
-              <option value="0">No</option>
-            </select>
-          </label>
-          <label class="full">
-            Privileges
-            <select name="privileges" id="userPrivileges" multiple>
-              <option value="patients">Patients</option>
-              <option value="visits">Visits</option>
-              <option value="treatments">Treatments</option>
-              <option value="appointments">Appointments</option>
-              <option value="doctors">Doctors</option>
-              <option value="reports">Reports</option>
-              <option value="billing">Billing</option>
-              <option value="prescriptions">Prescriptions</option>
-              <option value="admin">Admin</option>
-            </select>
-          </label>
-        </div>
-        <button type="submit">Create User</button>
-        <span id="userStatus"></span>
-      </form>
-    </section>
+        <section class="card" id="doctors" data-section="doctors">
+          <h2>Add Doctor</h2>
+          <form id="doctorForm">
+            <div class="grid">
+              <label>
+                Doctor Code
+                <input name="doctor_code" placeholder="Auto-generated" readonly />
+              </label>
+              <label>
+                First Name
+                <input name="first_name" required />
+              </label>
+              <label>
+                Last Name
+                <input name="last_name" required />
+              </label>
+              <label>
+                Specialization
+                <input name="specialization" />
+              </label>
+              <label>
+                Phone
+                <input name="phone" type="tel" />
+              </label>
+              <label>
+                Email
+                <input name="email" type="email" />
+              </label>
+              <label class="full">
+                Notes
+                <textarea name="notes" rows="3"></textarea>
+              </label>
+            </div>
+            <button type="submit">Save Doctor</button>
+            <span id="doctorStatus"></span>
+          </form>
+        </section>
 
-    <section class="card admin-only hidden" id="admin-users-list" data-section="admin">
-      <h2>Users</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Username</th>
-            <th>Role</th>
-            <th>Active</th>
-            <th>Privileges</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody id="usersTable"></tbody>
-      </table>
-    </section>
+        <section class="card" id="doctors-list" data-section="doctors">
+          <h2>Doctors</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Specialization</th>
+                <th>Phone</th>
+                <th>Email</th>
+              </tr>
+            </thead>
+            <tbody id="doctorsTable"></tbody>
+          </table>
+        </section>
 
-    <section class="card admin-only hidden" id="admin-clinic" data-section="admin">
-      <h2>Clinic Settings</h2>
-      <form id="clinicForm">
-        <div class="grid">
-          <label class="full">
-            Clinic Name
-            <input name="clinic_name" required />
-          </label>
-          <label>
-            Clinic Phone
-            <input name="clinic_phone" type="tel" />
-          </label>
-          <label class="full">
-            Clinic Address
-            <input name="clinic_address" />
-          </label>
-        </div>
-        <button type="submit">Save Clinic</button>
-        <span id="clinicStatus"></span>
-      </form>
-    </section>
+        <section class="card section-title" id="reports" data-section="reports">
+          <h2>Reports</h2>
+          <p class="muted">Patient data and appointment summary</p>
+        </section>
 
-    <section class="card admin-only hidden" id="admin-audit" data-section="admin">
-      <h2>Audit Log</h2>
-      <form id="auditForm">
-        <div class="grid">
-          <label>
-            From Date
-            <input name="date_from" type="date" />
-          </label>
-          <label>
-            To Date
-            <input name="date_to" type="date" />
-          </label>
-        </div>
-        <button type="submit">Load Logs</button>
-        <span id="auditStatus"></span>
-      </form>
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>User</th>
-            <th>Action</th>
-            <th>Details</th>
-          </tr>
-        </thead>
-        <tbody id="auditTable"></tbody>
-      </table>
-    </section>
+        <section class="card section-title admin-only hidden" id="admin-section" data-section="admin">
+          <h2>Admin</h2>
+          <p class="muted">User management and privileges</p>
+        </section>
 
-    <section class="card admin-only hidden" id="admin-whatsapp" data-section="admin">
-      <h2>Test WhatsApp</h2>
-      <form id="whatsappTestForm">
-        <div class="grid">
-          <label class="full">
-            Patient Phone (with country code)
-            <input name="to" placeholder="e.g., 918281903565" />
-          </label>
-        </div>
-        <button type="submit">Send Test Message</button>
-        <span id="whatsappTestStatus"></span>
-      </form>
-      <div class="muted" id="whatsappDebug"></div>
-    </section>
+        <section class="card admin-only hidden" id="admin-users" data-section="admin">
+          <h2>Create User</h2>
+          <form id="userForm">
+            <div class="grid">
+              <label>
+                Username
+                <input name="username" required />
+              </label>
+              <label>
+                Password
+                <input name="password" type="password" required />
+              </label>
+              <label>
+                Role
+                <select name="role">
+                  <option>staff</option>
+                  <option>admin</option>
+                </select>
+              </label>
+              <label>
+                Active
+                <select name="active">
+                  <option value="1">Yes</option>
+                  <option value="0">No</option>
+                </select>
+              </label>
+              <label class="full">
+                Privileges
+                <select name="privileges" id="userPrivileges" multiple>
+                  <option value="patients">Patients</option>
+                  <option value="visits">Visits</option>
+                  <option value="treatments">Treatments</option>
+                  <option value="appointments">Appointments</option>
+                  <option value="doctors">Doctors</option>
+                  <option value="reports">Reports</option>
+                  <option value="billing">Billing</option>
+                  <option value="prescriptions">Prescriptions</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </label>
+            </div>
+            <button type="submit">Create User</button>
+            <span id="userStatus"></span>
+          </form>
+        </section>
 
-    <section class="card" id="report-patients" data-section="reports">
-      <h2>Patient Data Report</h2>
-      <form id="patientReportForm">
-        <div class="grid">
-          <label>
-            From Date
-            <input name="date_from" type="date" />
-          </label>
-          <label>
-            To Date
-            <input name="date_to" type="date" />
-          </label>
-          <label class="full">
-            Search (Name or Mobile)
-            <input name="query" placeholder="e.g., Raj or 9876" />
-          </label>
-        </div>
-        <button type="submit">Generate</button>
-        <span id="patientReportStatus"></span>
-      </form>
-      <table>
-        <thead>
-          <tr>
-            <th>Code</th>
-            <th>Name</th>
-            <th>Gender</th>
-            <th>DOB</th>
-            <th>Phone</th>
-            <th>Email</th>
-            <th>Created</th>
-          </tr>
-        </thead>
-        <tbody id="patientReportTable"></tbody>
-      </table>
-    </section>
+        <section class="card admin-only hidden" id="admin-users-list" data-section="admin">
+          <h2>Users</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Role</th>
+                <th>Active</th>
+                <th>Privileges</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="usersTable"></tbody>
+          </table>
+        </section>
 
-    <section class="card" id="report-appointments" data-section="reports">
-      <h2>Appointments Report</h2>
-      <form id="appointmentReportForm">
-        <div class="grid">
-          <label>
-            From Date
-            <input name="date_from" type="date" />
-          </label>
-          <label>
-            To Date
-            <input name="date_to" type="date" />
-          </label>
-          <label>
-            Status
-            <select name="status">
-              <option value="">All</option>
-              <option>Scheduled</option>
-              <option>Completed</option>
-              <option>Cancelled</option>
-              <option>No Show</option>
-            </select>
-          </label>
-        </div>
-        <button type="submit">Generate</button>
-        <span id="appointmentReportStatus"></span>
-      </form>
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Time</th>
-            <th>Patient</th>
-            <th>Doctor</th>
-            <th>Reason</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="appointmentReportTable"></tbody>
-      </table>
-    </section>
+        <section class="card admin-only hidden" id="admin-clinic" data-section="admin">
+          <h2>Clinic Settings</h2>
+          <form id="clinicForm">
+            <div class="grid">
+              <label class="full">
+                Clinic Name
+                <input name="clinic_name" required />
+              </label>
+              <label>
+                Clinic Phone
+                <input name="clinic_phone" type="tel" />
+              </label>
+              <label class="full">
+                Clinic Address
+                <input name="clinic_address" />
+              </label>
+            </div>
+            <button type="submit">Save Clinic</button>
+            <span id="clinicStatus"></span>
+          </form>
+        </section>
 
-    <section class="card section-title" id="billing" data-section="billing">
-      <h2>Billing</h2>
-      <p class="muted">Invoices, invoice items, and payments</p>
-    </section>
+        <section class="card admin-only hidden" id="admin-audit" data-section="admin">
+          <h2>Audit Log</h2>
+          <form id="auditForm">
+            <div class="grid">
+              <label>
+                From Date
+                <input name="date_from" type="date" />
+              </label>
+              <label>
+                To Date
+                <input name="date_to" type="date" />
+              </label>
+            </div>
+            <button type="submit">Load Logs</button>
+            <span id="auditStatus"></span>
+          </form>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>User</th>
+                <th>Action</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="auditTable"></tbody>
+          </table>
+        </section>
 
-    <section class="card" id="invoices" data-section="billing">
-      <h2>Create Invoice</h2>
-      <form id="invoiceForm">
-        <div class="grid">
-          <label class="full">
-            Patient
-            <select name="patient_id" id="invoicePatient" required></select>
-          </label>
-          <label>
-            Invoice Date
-            <input name="invoice_date" type="date" required />
-          </label>
-          <label>
-            Status
-            <select name="status">
-              <option value="">Select</option>
-              <option>Unpaid</option>
-              <option>Partially Paid</option>
-              <option>Paid</option>
-              <option>Cancelled</option>
-            </select>
-          </label>
-          <label>
-            Subtotal
-            <input name="subtotal" type="number" step="0.01" />
-          </label>
-          <label>
-            Discount
-            <input name="discount" type="number" step="0.01" />
-          </label>
-          <label>
-            Tax
-            <input name="tax" type="number" step="0.01" />
-          </label>
-          <label>
-            Total
-            <input name="total" type="number" step="0.01" />
-          </label>
-          <label class="full">
-            Notes
-            <textarea name="notes" rows="3"></textarea>
-          </label>
-        </div>
-        <button type="submit">Save Invoice</button>
-        <span id="invoiceStatus"></span>
-      </form>
-    </section>
+        <section class="card admin-only hidden" id="admin-whatsapp" data-section="admin">
+          <h2>Test WhatsApp</h2>
+          <form id="whatsappTestForm">
+            <div class="grid">
+              <label class="full">
+                Patient Phone (with country code)
+                <input name="to" placeholder="e.g., 918281903565" />
+              </label>
+            </div>
+            <button type="submit">Send Test Message</button>
+            <span id="whatsappTestStatus"></span>
+          </form>
+          <div class="muted" id="whatsappDebug"></div>
+        </section>
 
-    <section class="card" id="invoices-list" data-section="billing">
-      <h2>Recent Invoices</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Patient</th>
-            <th>Status</th>
-            <th>Subtotal</th>
-            <th>Discount</th>
-            <th>Tax</th>
-            <th>Total</th>
-          </tr>
-        </thead>
-        <tbody id="invoicesTable"></tbody>
-      </table>
-      <div class="inline tools">
-        <select id="invoicePrintSelect"></select>
-        <button type="button" id="printInvoiceBtn">Print Invoice</button>
-        <button type="button" id="saveInvoicePdfBtn">Save Invoice PDF</button>
-        <span id="invoicePrintStatus" class="muted"></span>
+        <section class="card" id="report-patients" data-section="reports">
+          <h2>Patient Data Report</h2>
+          <form id="patientReportForm">
+            <div class="grid">
+              <label>
+                From Date
+                <input name="date_from" type="date" />
+              </label>
+              <label>
+                To Date
+                <input name="date_to" type="date" />
+              </label>
+              <label class="full">
+                Search (Name or Mobile)
+                <input name="query" placeholder="e.g., Raj or 9876" />
+              </label>
+            </div>
+            <button type="submit">Generate</button>
+            <span id="patientReportStatus"></span>
+          </form>
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Gender</th>
+                <th>DOB</th>
+                <th>Phone</th>
+                <th>Email</th>
+                <th>Created</th>
+              </tr>
+            </thead>
+            <tbody id="patientReportTable"></tbody>
+          </table>
+        </section>
+
+        <section class="card" id="report-appointments" data-section="reports">
+          <h2>Appointments Report</h2>
+          <form id="appointmentReportForm">
+            <div class="grid">
+              <label>
+                From Date
+                <input name="date_from" type="date" />
+              </label>
+              <label>
+                To Date
+                <input name="date_to" type="date" />
+              </label>
+              <label>
+                Status
+                <select name="status">
+                  <option value="">All</option>
+                  <option>Scheduled</option>
+                  <option>Completed</option>
+                  <option>Cancelled</option>
+                  <option>No Show</option>
+                </select>
+              </label>
+            </div>
+            <button type="submit">Generate</button>
+            <span id="appointmentReportStatus"></span>
+          </form>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Patient</th>
+                <th>Doctor</th>
+                <th>Reason</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="appointmentReportTable"></tbody>
+          </table>
+        </section>
+
+        <section class="card section-title" id="billing" data-section="billing">
+          <h2>Billing</h2>
+          <p class="muted">Invoices, invoice items, and payments</p>
+        </section>
+
+        <section class="card" id="invoices" data-section="billing">
+          <h2>Create Invoice</h2>
+          <form id="invoiceForm">
+            <div class="grid">
+              <label class="full">
+                Patient
+                <select name="patient_id" id="invoicePatient" required></select>
+              </label>
+              <label>
+                Invoice Date
+                <input name="invoice_date" type="date" required />
+              </label>
+              <label>
+                Status
+                <select name="status">
+                  <option value="">Select</option>
+                  <option>Unpaid</option>
+                  <option>Partially Paid</option>
+                  <option>Paid</option>
+                  <option>Cancelled</option>
+                </select>
+              </label>
+              <label>
+                Subtotal
+                <input name="subtotal" type="number" step="0.01" />
+              </label>
+              <label>
+                Discount
+                <input name="discount" type="number" step="0.01" />
+              </label>
+              <label>
+                Tax
+                <input name="tax" type="number" step="0.01" />
+              </label>
+              <label>
+                Total
+                <input name="total" type="number" step="0.01" />
+              </label>
+              <label class="full">
+                Notes
+                <textarea name="notes" rows="3"></textarea>
+              </label>
+            </div>
+            <button type="submit">Save Invoice</button>
+            <span id="invoiceStatus"></span>
+          </form>
+        </section>
+
+        <section class="card" id="invoices-list" data-section="billing">
+          <h2>Recent Invoices</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Patient</th>
+                <th>Status</th>
+                <th>Subtotal</th>
+                <th>Discount</th>
+                <th>Tax</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="invoicesTable"></tbody>
+          </table>
+          <div class="inline tools">
+            <select id="invoicePrintSelect"></select>
+            <button type="button" id="printInvoiceBtn">Print Invoice</button>
+            <button type="button" id="saveInvoicePdfBtn">Save Invoice PDF</button>
+            <span id="invoicePrintStatus" class="muted"></span>
+          </div>
+        </section>
+
+        <section class="card" id="invoice-items" data-section="billing">
+          <h2>Add Invoice Item</h2>
+          <form id="invoiceItemForm">
+            <div class="grid">
+              <label class="full">
+                Invoice
+                <select name="invoice_id" id="invoiceItemInvoice" required></select>
+              </label>
+              <label class="full">
+                Description
+                <input name="description" required />
+              </label>
+              <label>
+                Quantity
+                <input name="quantity" type="number" step="0.01" />
+              </label>
+              <label>
+                Unit Price
+                <input name="unit_price" type="number" step="0.01" />
+              </label>
+              <label>
+                Amount
+                <input name="amount" type="number" step="0.01" />
+              </label>
+            </div>
+            <button type="submit">Save Item</button>
+            <span id="invoiceItemStatus"></span>
+          </form>
+        </section>
+
+        <section class="card" id="invoice-items-list" data-section="billing">
+          <h2>Recent Invoice Items</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th>Qty</th>
+                <th>Unit Price</th>
+                <th>Amount</th>
+                <th>Invoice</th>
+                <th>Patient</th>
+              </tr>
+            </thead>
+            <tbody id="invoiceItemsTable"></tbody>
+          </table>
+        </section>
+
+        <section class="card" id="payments" data-section="billing">
+          <h2>Add Payment</h2>
+          <form id="paymentForm">
+            <div class="grid">
+              <label class="full">
+                Invoice
+                <select name="invoice_id" id="paymentInvoice" required></select>
+              </label>
+              <label>
+                Payment Date
+                <input name="payment_date" type="date" required />
+              </label>
+              <label>
+                Method
+                <select name="method">
+                  <option value="">Select</option>
+                  <option>Cash</option>
+                  <option>Card</option>
+                  <option>UPI</option>
+                  <option>Bank Transfer</option>
+                  <option>Insurance</option>
+                </select>
+              </label>
+              <label>
+                Amount
+                <input name="amount" type="number" step="0.01" required />
+              </label>
+              <label>
+                Reference
+                <input name="reference" />
+              </label>
+              <label class="full">
+                Notes
+                <textarea name="notes" rows="3"></textarea>
+              </label>
+            </div>
+            <button type="submit">Save Payment</button>
+            <span id="paymentStatus"></span>
+          </form>
+        </section>
+
+        <section class="card" id="payments-list" data-section="billing">
+          <h2>Recent Payments</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Method</th>
+                <th>Amount</th>
+                <th>Invoice</th>
+                <th>Patient</th>
+              </tr>
+            </thead>
+            <tbody id="paymentsTable"></tbody>
+          </table>
+        </section>
+
+        <section class="card" id="prescriptions" data-section="prescriptions">
+          <h2>Create Prescription</h2>
+          <form id="prescriptionForm">
+            <div class="grid">
+              <label class="full">
+                Patient
+                <select name="patient_id" id="prescriptionPatient" required></select>
+              </label>
+              <label class="full">
+                Visit (optional)
+                <select name="visit_id" id="prescriptionVisit"></select>
+              </label>
+              <label>
+                Prescribed Date
+                <input name="prescribed_date" type="date" required />
+              </label>
+              <label class="full">
+                Notes
+                <textarea name="notes" rows="3"></textarea>
+              </label>
+            </div>
+            <button type="submit">Save Prescription</button>
+            <span id="prescriptionStatus"></span>
+          </form>
+        </section>
+
+        <section class="card" id="prescriptions-list" data-section="prescriptions">
+          <h2>Recent Prescriptions</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Patient</th>
+                <th>Visit</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody id="prescriptionsTable"></tbody>
+          </table>
+          <div class="inline tools">
+            <select id="prescriptionPrintSelect"></select>
+            <button type="button" id="printPrescriptionBtn">Print Prescription</button>
+            <button type="button" id="savePrescriptionPdfBtn">Save Prescription PDF</button>
+            <span id="prescriptionPrintStatus" class="muted"></span>
+          </div>
+        </section>
+
+        <section class="card" id="prescription-items" data-section="prescriptions">
+          <h2>Add Prescription Item</h2>
+          <form id="prescriptionItemForm">
+            <div class="grid">
+              <label class="full">
+                Prescription
+                <select name="prescription_id" id="prescriptionItemPrescription" required></select>
+              </label>
+              <label class="full">
+                Medicine Name
+                <input name="medicine_name" required />
+              </label>
+              <label>
+                Dosage
+                <input name="dosage" placeholder="e.g., 500 mg" />
+              </label>
+              <label>
+                Frequency
+                <input name="frequency" placeholder="e.g., 2 times/day" />
+              </label>
+              <label>
+                Duration
+                <input name="duration" placeholder="e.g., 5 days" />
+              </label>
+              <label class="full">
+                Instructions
+                <textarea name="instructions" rows="3"></textarea>
+              </label>
+            </div>
+            <button type="submit">Save Item</button>
+            <span id="prescriptionItemStatus"></span>
+          </form>
+        </section>
+
+        <section class="card" id="prescription-items-list" data-section="prescriptions">
+          <h2>Recent Prescription Items</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Medicine</th>
+                <th>Dosage</th>
+                <th>Frequency</th>
+                <th>Duration</th>
+                <th>Prescription</th>
+                <th>Patient</th>
+              </tr>
+            </thead>
+            <tbody id="prescriptionItemsTable"></tbody>
+          </table>
+        </section>
       </div>
-    </section>
-
-    <section class="card" id="invoice-items" data-section="billing">
-      <h2>Add Invoice Item</h2>
-      <form id="invoiceItemForm">
-        <div class="grid">
-          <label class="full">
-            Invoice
-            <select name="invoice_id" id="invoiceItemInvoice" required></select>
-          </label>
-          <label class="full">
-            Description
-            <input name="description" required />
-          </label>
-          <label>
-            Quantity
-            <input name="quantity" type="number" step="0.01" />
-          </label>
-          <label>
-            Unit Price
-            <input name="unit_price" type="number" step="0.01" />
-          </label>
-          <label>
-            Amount
-            <input name="amount" type="number" step="0.01" />
-          </label>
-        </div>
-        <button type="submit">Save Item</button>
-        <span id="invoiceItemStatus"></span>
-      </form>
-    </section>
-
-    <section class="card" id="invoice-items-list" data-section="billing">
-      <h2>Recent Invoice Items</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Description</th>
-            <th>Qty</th>
-            <th>Unit Price</th>
-            <th>Amount</th>
-            <th>Invoice</th>
-            <th>Patient</th>
-          </tr>
-        </thead>
-        <tbody id="invoiceItemsTable"></tbody>
-      </table>
-    </section>
-
-    <section class="card" id="payments" data-section="billing">
-      <h2>Add Payment</h2>
-      <form id="paymentForm">
-        <div class="grid">
-          <label class="full">
-            Invoice
-            <select name="invoice_id" id="paymentInvoice" required></select>
-          </label>
-          <label>
-            Payment Date
-            <input name="payment_date" type="date" required />
-          </label>
-          <label>
-            Method
-            <select name="method">
-              <option value="">Select</option>
-              <option>Cash</option>
-              <option>Card</option>
-              <option>UPI</option>
-              <option>Bank Transfer</option>
-              <option>Insurance</option>
-            </select>
-          </label>
-          <label>
-            Amount
-            <input name="amount" type="number" step="0.01" required />
-          </label>
-          <label>
-            Reference
-            <input name="reference" />
-          </label>
-          <label class="full">
-            Notes
-            <textarea name="notes" rows="3"></textarea>
-          </label>
-        </div>
-        <button type="submit">Save Payment</button>
-        <span id="paymentStatus"></span>
-      </form>
-    </section>
-
-    <section class="card" id="payments-list" data-section="billing">
-      <h2>Recent Payments</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Method</th>
-            <th>Amount</th>
-            <th>Invoice</th>
-            <th>Patient</th>
-          </tr>
-        </thead>
-        <tbody id="paymentsTable"></tbody>
-      </table>
-    </section>
-
-    <section class="card" id="prescriptions" data-section="prescriptions">
-      <h2>Create Prescription</h2>
-      <form id="prescriptionForm">
-        <div class="grid">
-          <label class="full">
-            Patient
-            <select name="patient_id" id="prescriptionPatient" required></select>
-          </label>
-          <label class="full">
-            Visit (optional)
-            <select name="visit_id" id="prescriptionVisit"></select>
-          </label>
-          <label>
-            Prescribed Date
-            <input name="prescribed_date" type="date" required />
-          </label>
-          <label class="full">
-            Notes
-            <textarea name="notes" rows="3"></textarea>
-          </label>
-        </div>
-        <button type="submit">Save Prescription</button>
-        <span id="prescriptionStatus"></span>
-      </form>
-    </section>
-
-    <section class="card" id="prescriptions-list" data-section="prescriptions">
-      <h2>Recent Prescriptions</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Patient</th>
-            <th>Visit</th>
-            <th>Notes</th>
-          </tr>
-        </thead>
-        <tbody id="prescriptionsTable"></tbody>
-      </table>
-      <div class="inline tools">
-        <select id="prescriptionPrintSelect"></select>
-        <button type="button" id="printPrescriptionBtn">Print Prescription</button>
-        <button type="button" id="savePrescriptionPdfBtn">Save Prescription PDF</button>
-        <span id="prescriptionPrintStatus" class="muted"></span>
-      </div>
-    </section>
-
-    <section class="card" id="prescription-items" data-section="prescriptions">
-      <h2>Add Prescription Item</h2>
-      <form id="prescriptionItemForm">
-        <div class="grid">
-          <label class="full">
-            Prescription
-            <select name="prescription_id" id="prescriptionItemPrescription" required></select>
-          </label>
-          <label class="full">
-            Medicine Name
-            <input name="medicine_name" required />
-          </label>
-          <label>
-            Dosage
-            <input name="dosage" placeholder="e.g., 500 mg" />
-          </label>
-          <label>
-            Frequency
-            <input name="frequency" placeholder="e.g., 2 times/day" />
-          </label>
-          <label>
-            Duration
-            <input name="duration" placeholder="e.g., 5 days" />
-          </label>
-          <label class="full">
-            Instructions
-            <textarea name="instructions" rows="3"></textarea>
-          </label>
-        </div>
-        <button type="submit">Save Item</button>
-        <span id="prescriptionItemStatus"></span>
-      </form>
-    </section>
-
-    <section class="card" id="prescription-items-list" data-section="prescriptions">
-      <h2>Recent Prescription Items</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Medicine</th>
-            <th>Dosage</th>
-            <th>Frequency</th>
-            <th>Duration</th>
-            <th>Prescription</th>
-            <th>Patient</th>
-          </tr>
-        </thead>
-        <tbody id="prescriptionItemsTable"></tbody>
-      </table>
-    </section>
-  </main>
+    </main>
+  </div>
 
   <script src="renderer.js"></script>
 </body>
