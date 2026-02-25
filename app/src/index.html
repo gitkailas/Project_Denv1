@@ -59,10 +59,8 @@
     <main class="main-content">
       <header class="top-header hidden" id="appHeader">
         <div class="header-brand">
-          <img src="../assets/HEADER_LOGO.png" alt="Health7 Dental Care Logo" class="header-logo" />
-          <span class="header-title">Dental Hospital PMS</span>
+          <img src="../assets/HEADER_LOGO.png" alt="AIQ Logo" class="header-logo" />
         </div>
-        <p class="header-tagline">Patient management by <a href="https://theaiq.net/" target="_blank">theAIQ</a></p>
       </header>
 
       <div id="appMain" class="content-area hidden">
@@ -153,14 +151,16 @@
                 Patient Code
                 <input name="patient_code" placeholder="Auto-generated" readonly />
               </label>
-              <label>
-                First Name
-                <input name="first_name" required />
-              </label>
-              <label>
-                Last Name
-                <input name="last_name" required />
-              </label>
+              <div class="field-row">
+                <label class="field-half">
+                  First Name
+                  <input name="first_name" required />
+                </label>
+                <label class="field-half">
+                  Last Name
+                  <input name="last_name" required />
+                </label>
+              </div>
               <label>
                 Gender
                 <select name="gender">
@@ -197,6 +197,31 @@
               <label class="full">
                 Allergies
                 <input name="allergies" />
+              </label>
+              <h3 class="full section-subtitle">Relevant Medical History</h3>
+              <label class="full">
+                Systematic Illness
+                <input name="systematic_illness" placeholder="e.g., Diabetes, Hypertension, Heart Disease" />
+              </label>
+              <label class="full">
+                Drug History
+                <input name="drug_history" placeholder="e.g., Current medications, Drug allergies" />
+              </label>
+              <label class="full">
+                Pregnancy/Lactation
+                <input name="pregnancy_lactation" placeholder="e.g., Pregnant, Lactating, N/A" />
+              </label>
+              <label class="full">
+                Family History
+                <input name="family_history" placeholder="e.g., Hereditary conditions" />
+              </label>
+              <label class="full">
+                Habits (Smoking etc)
+                <input name="habits" placeholder="e.g., Smoking, Alcohol, Tobacco" />
+              </label>
+              <label class="full">
+                Others
+                <textarea name="medical_history_others" rows="2" placeholder="Any other relevant medical information"></textarea>
               </label>
               <label class="full">
                 Notes
@@ -255,16 +280,20 @@
         </section>
 
         <section class="card" id="patients-list" data-section="patients">
-          <h2>Recent Patients</h2>
-          <table>
+          <h2>Search Patient</h2>
+          <div class="search-box">
+            <input type="text" id="patientSearchInput" placeholder="Search by Patient Code, Name or Phone" />
+            <button type="button" id="patientSearchBtn">Search</button>
+          </div>
+          <span id="patientSearchStatus" class="muted"></span>
+          <table id="patientsSearchTable">
             <thead>
               <tr>
                 <th>Code</th>
                 <th>Name</th>
+                <th>Age</th>
                 <th>Gender</th>
-                <th>DOB</th>
                 <th>Phone</th>
-                <th>Created</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -281,14 +310,16 @@
                 Patient Code
                 <input name="patient_code" readonly />
               </label>
-              <label>
-                First Name
-                <input name="first_name" required />
-              </label>
-              <label>
-                Last Name
-                <input name="last_name" required />
-              </label>
+              <div class="field-row">
+                <label class="field-half">
+                  First Name
+                  <input name="first_name" required />
+                </label>
+                <label class="field-half">
+                  Last Name
+                  <input name="last_name" required />
+                </label>
+              </div>
               <label>
                 Gender
                 <select name="gender">
@@ -325,6 +356,31 @@
               <label class="full">
                 Allergies
                 <input name="allergies" />
+              </label>
+              <h3 class="full section-subtitle">Relevant Medical History</h3>
+              <label class="full">
+                Systematic Illness
+                <input name="systematic_illness" placeholder="e.g., Diabetes, Hypertension, Heart Disease" />
+              </label>
+              <label class="full">
+                Drug History
+                <input name="drug_history" placeholder="e.g., Current medications, Drug allergies" />
+              </label>
+              <label class="full">
+                Pregnancy/Lactation
+                <input name="pregnancy_lactation" placeholder="e.g., Pregnant, Lactating, N/A" />
+              </label>
+              <label class="full">
+                Family History
+                <input name="family_history" placeholder="e.g., Hereditary conditions" />
+              </label>
+              <label class="full">
+                Habits (Smoking etc)
+                <input name="habits" placeholder="e.g., Smoking, Alcohol, Tobacco" />
+              </label>
+              <label class="full">
+                Others
+                <textarea name="medical_history_others" rows="2" placeholder="Any other relevant medical information"></textarea>
               </label>
               <label class="full">
                 Notes
@@ -1012,6 +1068,9 @@
           </table>
         </section>
       </div>
+      <footer class="app-footer">
+        Crafted with care by <a href="https://theaiq.net" target="_blank">AIQ</a>
+      </footer>
     </main>
   </div>
 

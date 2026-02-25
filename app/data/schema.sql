@@ -15,6 +15,12 @@ CREATE TABLE IF NOT EXISTS patients (
   emergency_contact_name TEXT,
   emergency_contact_phone TEXT,
   allergies TEXT,
+  systematic_illness TEXT,
+  drug_history TEXT,
+  pregnancy_lactation TEXT,
+  family_history TEXT,
+  habits TEXT,
+  medical_history_others TEXT,
   notes TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))

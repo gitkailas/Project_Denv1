@@ -8,6 +8,9 @@ const loginCard = document.getElementById('loginCard');
 const loginForm = document.getElementById('loginForm');
 const loginStatus = document.getElementById('loginStatus');
 const appMain = document.getElementById('appMain');
+const patientSearchInput = document.getElementById('patientSearchInput');
+const patientSearchBtn = document.getElementById('patientSearchBtn');
+const patientSearchStatus = document.getElementById('patientSearchStatus');
 const appHeader = document.getElementById('appHeader');
 const appSidebar = document.getElementById('appSidebar');
 const logoutBtn = document.getElementById('logoutBtn');
@@ -91,23 +94,77 @@ const statInvoices = document.getElementById('statInvoices');
 const statPrescriptions = document.getElementById('statPrescriptions');
 const statDoctors = document.getElementById('statDoctors');
 let currentUser = null;
+let isPatientFormEditing = false;
+let pendingNavigation = null;
+
+function resetPatientDetailForm() {
+  patientDetailForm.reset();
+  patientDetailForm.id.value = '';
+  setPatientDetailReadonly(true);
+  patientDetailStatus.textContent = '';
+  isPatientFormEditing = false;
+}
+
+function calculateAge(dateOfBirth) {
+  if (!dateOfBirth) return '';
+  const dob = new Date(dateOfBirth);
+  const today = new Date();
+  let age = today.getFullYear() - dob.getFullYear();
+  const monthDiff = today.getMonth() - dob.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+    age--;
+  }
+  return age >= 0 ? age : '';
+}
+
+async function searchPatients(query) {
+  resetPatientDetailForm();
+  if (!query || query.trim() === '') {
+    tableBody.innerHTML = '';
+    if (patientSearchStatus) patientSearchStatus.textContent = 'Enter search term to find patients.';
+    return;
+  }
+  patientSearchStatus.textContent = 'Searching...';
+  const rows = await window.api.findPatientsByPhoneOrName(query, { actor: currentUser || null });
+  tableBody.innerHTML = '';
+  if (rows.length === 0) {
+    patientSearchStatus.textContent = 'No patients found.';
+    return;
+  }
+  rows.forEach((row) => {
+    const age = calculateAge(row.date_of_birth);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.patient_code}</td>
+      <td>${row.first_name} ${row.last_name}</td>
+      <td>${age}</td>
+      <td>${row.gender || ''}</td>
+      <td>${row.phone || ''}</td>
+      <td class="actions">
+        <button type="button" data-action="view" data-id="${row.id}">View</button>
+        <button type="button" data-action="edit" data-id="${row.id}">Edit</button>
+      </td>
+    `;
+    tableBody.appendChild(tr);
+  });
+  patientSearchStatus.textContent = `${rows.length} patient(s) found.`;
+}
 
 async function loadPatients() {
   const rows = await window.api.listPatients({ actor: currentUser || null });
   tableBody.innerHTML = '';
   rows.forEach((row) => {
+    const age = calculateAge(row.date_of_birth);
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>${row.patient_code}</td>
       <td>${row.first_name} ${row.last_name}</td>
+      <td>${age}</td>
       <td>${row.gender || ''}</td>
-      <td>${row.date_of_birth || ''}</td>
       <td>${row.phone || ''}</td>
-      <td>${row.created_at || ''}</td>
       <td class="actions">
         <button type="button" data-action="view" data-id="${row.id}">View</button>
         <button type="button" data-action="edit" data-id="${row.id}">Edit</button>
-        <button type="button" data-action="delete" data-id="${row.id}">Delete</button>
       </td>
     `;
     tableBody.appendChild(tr);
@@ -117,6 +174,7 @@ async function loadPatients() {
 
 function showApp() {
   loginCard.classList.add('hidden');
+  document.querySelector('.login-wrapper').classList.add('hidden');
   appMain.classList.remove('hidden');
   appHeader.classList.remove('hidden');
   appSidebar.classList.remove('hidden');
@@ -127,6 +185,7 @@ function showApp() {
 
 function showLogin() {
   loginCard.classList.remove('hidden');
+  document.querySelector('.login-wrapper').classList.remove('hidden');
   changePasswordCard.classList.add('hidden');
   appMain.classList.remove('hidden');
   appHeader.classList.add('hidden');
@@ -556,7 +615,9 @@ form.addEventListener('submit', async (e) => {
   if (result.ok) {
     form.reset();
     statusEl.textContent = `Saved. Patient Code: ${result.patient_code || ''}`;
-    await loadPatients();
+    if (patientSearchInput) patientSearchInput.value = '';
+    tableBody.innerHTML = '';
+    if (patientSearchStatus) patientSearchStatus.textContent = '';
     await loadPatientOptions();
   } else {
     statusEl.textContent = 'Failed to save.';
@@ -584,6 +645,13 @@ loginForm.addEventListener('submit', async (e) => {
 });
 
 logoutBtn.addEventListener('click', () => {
+  if (isPatientFormEditing) {
+    const confirmed = window.confirm('You have unsaved changes. Do you want to save them before logging out?\n\nClick "OK" to discard changes and logout.\nClick "Cancel" to stay on this page.');
+    if (!confirmed) {
+      return;
+    }
+  }
+  isPatientFormEditing = false;
   if (currentUser) {
     window.api.logout(currentUser);
   }
@@ -764,24 +832,15 @@ tableBody.addEventListener('click', async (e) => {
   const id = target.getAttribute('data-id');
   if (!action || !id) return;
 
-  if (action === 'delete') {
-    const ok = window.confirm('Delete this patient? This will remove related visits and records.');
-    if (!ok) return;
-    const result = await window.api.deletePatient(Number(id), { actor: currentUser || null });
-    if (result.ok) {
-      await loadPatients();
-      await loadPatientOptions();
-    }
-    return;
-  }
-
   const patient = await window.api.getPatient(Number(id));
   if (!patient) return;
   fillPatientDetailForm(patient);
   if (action === 'view') {
     setPatientDetailReadonly(true);
+    isPatientFormEditing = false;
   } else {
     setPatientDetailReadonly(false);
+    isPatientFormEditing = true;
   }
 });
 
@@ -798,6 +857,12 @@ function fillPatientDetailForm(patient) {
   patientDetailForm.emergency_contact_name.value = patient.emergency_contact_name || '';
   patientDetailForm.emergency_contact_phone.value = patient.emergency_contact_phone || '';
   patientDetailForm.allergies.value = patient.allergies || '';
+  patientDetailForm.systematic_illness.value = patient.systematic_illness || '';
+  patientDetailForm.drug_history.value = patient.drug_history || '';
+  patientDetailForm.pregnancy_lactation.value = patient.pregnancy_lactation || '';
+  patientDetailForm.family_history.value = patient.family_history || '';
+  patientDetailForm.habits.value = patient.habits || '';
+  patientDetailForm.medical_history_others.value = patient.medical_history_others || '';
   patientDetailForm.notes.value = patient.notes || '';
   patientDetailStatus.textContent = '';
 }
@@ -806,7 +871,8 @@ function setPatientDetailReadonly(isReadonly) {
   const fields = [
     'first_name', 'last_name', 'gender', 'date_of_birth', 'phone', 'email',
     'address', 'emergency_contact_name', 'emergency_contact_phone',
-    'allergies', 'notes'
+    'allergies', 'systematic_illness', 'drug_history', 'pregnancy_lactation',
+    'family_history', 'habits', 'medical_history_others', 'notes'
   ];
   fields.forEach((name) => {
     const el = patientDetailForm[name];
@@ -829,8 +895,12 @@ patientDetailForm.addEventListener('submit', async (e) => {
   data.actor_username = currentUser ? currentUser.username : null;
   const result = await window.api.updatePatient(id, data);
   if (result.ok) {
+    isPatientFormEditing = false;
     patientDetailStatus.textContent = 'Updated.';
-    await loadPatients();
+    const searchQuery = patientSearchInput ? patientSearchInput.value.trim() : '';
+    if (searchQuery) {
+      await searchPatients(searchQuery);
+    }
     await loadPatientOptions();
   } else {
     patientDetailStatus.textContent = 'Failed to update.';
@@ -844,12 +914,33 @@ deletePatientBtn.addEventListener('click', async () => {
   if (!ok) return;
   const result = await window.api.deletePatient(id, { actor: currentUser || null });
   if (result.ok) {
+    isPatientFormEditing = false;
     patientDetailForm.reset();
     patientDetailStatus.textContent = 'Deleted.';
-    await loadPatients();
+    const searchQuery = patientSearchInput ? patientSearchInput.value.trim() : '';
+    if (searchQuery) {
+      await searchPatients(searchQuery);
+    }
     await loadPatientOptions();
   }
 });
+
+if (patientSearchBtn) {
+  patientSearchBtn.addEventListener('click', async () => {
+    const query = patientSearchInput.value.trim();
+    await searchPatients(query);
+  });
+}
+
+if (patientSearchInput) {
+  patientSearchInput.addEventListener('keypress', async (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const query = patientSearchInput.value.trim();
+      await searchPatients(query);
+    }
+  });
+}
 
 visitPhoneSearchBtn.addEventListener('click', async () => {
   const query = visitPhoneSearchInput.value.trim();
@@ -1157,6 +1248,25 @@ prescriptionItemForm.addEventListener('submit', async (e) => {
 
 showLogin();
 
+function checkUnsavedChangesAndNavigate(targetHash) {
+  if (isPatientFormEditing) {
+    pendingNavigation = targetHash;
+    const confirmed = window.confirm('You have unsaved changes. Do you want to save them before leaving?\n\nClick "OK" to discard changes and continue.\nClick "Cancel" to stay on this page.');
+    if (confirmed) {
+      isPatientFormEditing = false;
+      resetPatientDetailForm();
+      if (pendingNavigation) {
+        location.hash = pendingNavigation;
+        pendingNavigation = null;
+      }
+    } else {
+      pendingNavigation = null;
+      return false;
+    }
+  }
+  return true;
+}
+
 function handleNavigation() {
   const hash = location.hash.slice(1) || 'home';
   const allSections = document.querySelectorAll('[data-section]');
@@ -1219,7 +1329,9 @@ document.querySelectorAll('.nav-item').forEach(item => {
   item.addEventListener('click', (e) => {
     e.preventDefault();
     const section = item.getAttribute('data-section');
-    location.hash = section;
+    if (checkUnsavedChangesAndNavigate(section)) {
+      location.hash = section;
+    }
   });
 });
 
@@ -1228,14 +1340,16 @@ document.querySelectorAll('.home-card').forEach(card => {
     e.preventDefault();
     const href = card.getAttribute('href');
     if (href) {
-      location.hash = href.slice(1);
+      const section = href.slice(1);
+      if (checkUnsavedChangesAndNavigate(section)) {
+        location.hash = section;
+      }
     }
   });
 });
 
 async function loadAllData() {
   if (canAccessSection('patients')) {
-    await loadPatients();
     await loadPatientOptions();
   }
   if (canAccessSection('visits')) {

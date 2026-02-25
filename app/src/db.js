@@ -26,6 +26,7 @@ function initDb() {
     database.exec(schemaSql, (err) => {
       if (err) return reject(err);
       ensureDoctorColumns(database)
+        .then(() => ensurePatientMedicalHistoryColumns(database))
         .then(() => ensureAdminUser(database))
         .then(() => ensureClinicSettings(database))
         .then(resolve)
@@ -288,6 +289,35 @@ function ensureDoctorColumns(database) {
   });
 }
 
+function ensurePatientMedicalHistoryColumns(database) {
+  return new Promise((resolve, reject) => {
+    database.all(`SELECT name FROM pragma_table_info('patients')`, (err, rows) => {
+      if (err) return reject(err);
+      const patientCols = rows.map((r) => r.name);
+      const tasks = [];
+      if (!patientCols.includes('systematic_illness')) {
+        tasks.push(runSql(database, 'ALTER TABLE patients ADD COLUMN systematic_illness TEXT'));
+      }
+      if (!patientCols.includes('drug_history')) {
+        tasks.push(runSql(database, 'ALTER TABLE patients ADD COLUMN drug_history TEXT'));
+      }
+      if (!patientCols.includes('pregnancy_lactation')) {
+        tasks.push(runSql(database, 'ALTER TABLE patients ADD COLUMN pregnancy_lactation TEXT'));
+      }
+      if (!patientCols.includes('family_history')) {
+        tasks.push(runSql(database, 'ALTER TABLE patients ADD COLUMN family_history TEXT'));
+      }
+      if (!patientCols.includes('habits')) {
+        tasks.push(runSql(database, 'ALTER TABLE patients ADD COLUMN habits TEXT'));
+      }
+      if (!patientCols.includes('medical_history_others')) {
+        tasks.push(runSql(database, 'ALTER TABLE patients ADD COLUMN medical_history_others TEXT'));
+      }
+      Promise.all(tasks).then(resolve).catch(reject);
+    });
+  });
+}
+
 function runSql(database, sql) {
   return new Promise((resolve, reject) => {
     database.run(sql, (err) => {
@@ -409,8 +439,9 @@ async function insertPatient(patient) {
     INSERT INTO patients (
       patient_code, first_name, last_name, gender, date_of_birth,
       phone, email, address, emergency_contact_name, emergency_contact_phone,
-      allergies, notes
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      allergies, systematic_illness, drug_history, pregnancy_lactation,
+      family_history, habits, medical_history_others, notes
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `;
 
   const values = [
@@ -425,6 +456,12 @@ async function insertPatient(patient) {
     patient.emergency_contact_name || null,
     patient.emergency_contact_phone || null,
     patient.allergies || null,
+    patient.systematic_illness || null,
+    patient.drug_history || null,
+    patient.pregnancy_lactation || null,
+    patient.family_history || null,
+    patient.habits || null,
+    patient.medical_history_others || null,
     patient.notes || null
   ];
 
@@ -475,7 +512,9 @@ function updatePatient(id, patient) {
     UPDATE patients
     SET first_name = ?, last_name = ?, gender = ?, date_of_birth = ?,
         phone = ?, email = ?, address = ?, emergency_contact_name = ?,
-        emergency_contact_phone = ?, allergies = ?, notes = ?
+        emergency_contact_phone = ?, allergies = ?, systematic_illness = ?,
+        drug_history = ?, pregnancy_lactation = ?, family_history = ?,
+        habits = ?, medical_history_others = ?, notes = ?
     WHERE id = ?
   `;
 
@@ -490,6 +529,12 @@ function updatePatient(id, patient) {
     patient.emergency_contact_name || null,
     patient.emergency_contact_phone || null,
     patient.allergies || null,
+    patient.systematic_illness || null,
+    patient.drug_history || null,
+    patient.pregnancy_lactation || null,
+    patient.family_history || null,
+    patient.habits || null,
+    patient.medical_history_others || null,
     patient.notes || null,
     id
   ];
@@ -532,13 +577,15 @@ function listPatientsBasic() {
 function findPatientsByPhoneOrName(query) {
   const database = getDb();
   const sql = `
-    SELECT id, patient_code, first_name, last_name, phone
+    SELECT id, patient_code, first_name, last_name, gender, date_of_birth, phone
     FROM patients
     WHERE phone = ?
        OR phone LIKE ?
        OR first_name LIKE ?
        OR last_name LIKE ?
        OR (first_name || ' ' || last_name) LIKE ?
+       OR patient_code LIKE ?
+       OR patient_code = ?
     ORDER BY last_name, first_name
   `;
 
@@ -546,7 +593,7 @@ function findPatientsByPhoneOrName(query) {
   return new Promise((resolve, reject) => {
     database.all(
       sql,
-      [query, likeValue, likeValue, likeValue, likeValue],
+      [query, likeValue, likeValue, likeValue, likeValue, likeValue, query],
       (err, rows) => {
       if (err) return reject(err);
       resolve(rows || []);
