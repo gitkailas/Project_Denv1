@@ -965,13 +965,24 @@ visitPhoneSearchBtn.addEventListener('click', async () => {
   });
 
   if (matches.length === 0) {
-    visitPhoneSearchStatus.textContent = 'No patient found for this mobile number.';
+    const isPhoneNumber = /^[\d\s\-\+\(\)]+$/.test(query);
+    visitPhoneSearchStatus.textContent = isPhoneNumber 
+        ? 'No patient found for this mobile number.' 
+        : 'No patient found with this name.';
   } else if (matches.length === 1) {
     visitPatientSelect.value = String(matches[0].id);
     visitPhoneSearchStatus.textContent = 'Patient selected.';
   } else {
     visitPhoneSearchStatus.textContent = `${matches.length} patients found. Select one.`;
+    // Make dropdown show all matches by default
+    visitPatientSelect.size = Math.min(matches.length + 1, 10); // +1 for placeholder, max 10
+    visitPatientSelect.focus();
   }
+
+  // Reset select size when user clicks away
+  visitPatientSelect.addEventListener('blur', () => {
+    visitPatientSelect.size = 1;
+  });
 });
 
 appointmentsTableBody.addEventListener('change', async (e) => {

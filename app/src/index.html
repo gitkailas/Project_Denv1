@@ -216,7 +216,7 @@
                 <input name="family_history" placeholder="e.g., Hereditary conditions" />
               </label>
               <label class="full">
-                Habits (Smoking etc)
+                Habits
                 <input name="habits" placeholder="e.g., Smoking, Alcohol, Tobacco" />
               </label>
               <label class="full">
@@ -375,7 +375,7 @@
                 <input name="family_history" placeholder="e.g., Hereditary conditions" />
               </label>
               <label class="full">
-                Habits (Smoking etc)
+                Habits
                 <input name="habits" placeholder="e.g., Smoking, Alcohol, Tobacco" />
               </label>
               <label class="full">
@@ -528,26 +528,30 @@
                 Doctor Code
                 <input name="doctor_code" placeholder="Auto-generated" readonly />
               </label>
-              <label>
-                First Name
-                <input name="first_name" required />
-              </label>
-              <label>
-                Last Name
-                <input name="last_name" required />
-              </label>
+              <div class="field-row">
+                <label class="field-half">
+                  First Name
+                  <input name="first_name" required />
+                </label>
+                <label class="field-half">
+                  Last Name
+                  <input name="last_name" required />
+                </label>
+              </div>
               <label>
                 Specialization
                 <input name="specialization" />
               </label>
-              <label>
-                Phone
-                <input name="phone" type="tel" />
-              </label>
-              <label>
-                Email
-                <input name="email" type="email" />
-              </label>
+              <div class="field-row">
+                <label class="field-half">
+                  Phone
+                  <input name="phone" type="tel" />
+                </label>
+                <label class="field-half">
+                  Email
+                  <input name="email" type="email" />
+                </label>
+              </div>
               <label class="full">
                 Notes
                 <textarea name="notes" rows="3"></textarea>
