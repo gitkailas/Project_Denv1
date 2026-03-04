@@ -786,9 +786,10 @@ function insertAppointment(appointment) {
   });
 }
 
-function listAppointments() {
+function listAppointments(filters) {
   const database = getDb();
-  const sql = `
+  const filterDate = filters && filters.date ? filters.date : null;
+  let sql = `
     SELECT a.id, a.appointment_date, a.appointment_time,
            a.reason, a.status, a.notes, a.created_at,
            p.patient_code, p.first_name, p.last_name, p.phone,
@@ -796,11 +797,18 @@ function listAppointments() {
     FROM appointments a
     JOIN patients p ON p.id = a.patient_id
     LEFT JOIN doctors d ON d.id = a.doctor_id
-    ORDER BY a.appointment_date DESC, a.appointment_time DESC, a.created_at DESC
   `;
+  const params = [];
+  
+  if (filterDate) {
+    sql += ` WHERE date(a.appointment_date) = date(?)`;
+    params.push(filterDate);
+  }
+  
+  sql += ` ORDER BY a.appointment_date ASC, a.appointment_time ASC, a.created_at ASC`;
 
   return new Promise((resolve, reject) => {
-    database.all(sql, (err, rows) => {
+    database.all(sql, params, (err, rows) => {
       if (err) return reject(err);
       resolve(rows || []);
     });

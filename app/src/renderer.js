@@ -54,6 +54,9 @@ const appointmentPatientSelect = document.getElementById('appointmentPatient');
 const appointmentsTableBody = document.getElementById('appointmentsTable');
 const appointmentDoctorSelect = document.getElementById('appointmentDoctor');
 const appointmentReminderStatus = document.getElementById('appointmentReminderStatus');
+const appointmentFilterDate = document.getElementById('appointmentFilterDate');
+const appointmentFilterBtn = document.getElementById('appointmentFilterBtn');
+const appointmentClearFilterBtn = document.getElementById('appointmentClearFilterBtn');
 const doctorForm = document.getElementById('doctorForm');
 const doctorStatusEl = document.getElementById('doctorStatus');
 const doctorsTableBody = document.getElementById('doctorsTable');
@@ -383,8 +386,12 @@ async function loadTreatments() {
   if (statTreatments) statTreatments.textContent = `${rows.length} records`;
 }
 
-async function loadAppointments() {
-  const rows = await window.api.listAppointments({ actor: currentUser || null });
+async function loadAppointments(dateFilter = null) {
+  const filters = { actor: currentUser || null };
+  if (dateFilter) {
+    filters.date = dateFilter;
+  }
+  const rows = await window.api.listAppointments(filters);
   appointmentsTableBody.innerHTML = '';
   rows.forEach((row) => {
     const tr = document.createElement('tr');
@@ -1068,6 +1075,20 @@ appointmentsTableBody.addEventListener('click', async (e) => {
     ? 'Reminder sent.'
     : (result.error || `Failed (${result.status || ''})`);
 });
+
+if (appointmentFilterBtn) {
+  appointmentFilterBtn.addEventListener('click', async () => {
+    const dateValue = appointmentFilterDate.value;
+    await loadAppointments(dateValue || null);
+  });
+}
+
+if (appointmentClearFilterBtn) {
+  appointmentClearFilterBtn.addEventListener('click', async () => {
+    appointmentFilterDate.value = '';
+    await loadAppointments(null);
+  });
+}
 
 printInvoiceBtn.addEventListener('click', async () => {
   const id = Number(invoicePrintSelect.value);

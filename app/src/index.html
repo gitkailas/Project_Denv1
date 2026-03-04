@@ -515,6 +515,14 @@
 
         <section class="card" id="appointments-list" data-section="appointments">
           <h2>Upcoming Appointments</h2>
+          <div class="filter-row">
+            <label>
+              Filter by Date:
+              <input type="date" id="appointmentFilterDate" />
+            </label>
+            <button type="button" id="appointmentFilterBtn">Filter</button>
+            <button type="button" id="appointmentClearFilterBtn">Clear</button>
+          </div>
           <table>
             <thead>
               <tr>

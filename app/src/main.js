@@ -468,7 +468,7 @@ ipcMain.handle('treatments:add', async (_event, payload) => {
 
 ipcMain.handle('appointments:list', async (_event, payload) => {
   ensurePrivilege(payload && payload.actor, 'appointments');
-  return listAppointments();
+  return listAppointments(payload);
 });
 
 ipcMain.handle('appointments:add', async (_event, payload) => {
