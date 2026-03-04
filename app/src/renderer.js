@@ -3,6 +3,7 @@ const statusEl = document.getElementById('status');
 const tableBody = document.getElementById('patientsTable');
 const patientDetailForm = document.getElementById('patientDetailForm');
 const patientDetailStatus = document.getElementById('patientDetailStatus');
+const patientDetailsSection = document.getElementById('patient-details');
 const deletePatientBtn = document.getElementById('deletePatientBtn');
 const loginCard = document.getElementById('loginCard');
 const loginForm = document.getElementById('loginForm');
@@ -128,6 +129,9 @@ function calculateAge(dateOfBirth) {
 
 async function searchPatients(query) {
   resetPatientDetailForm();
+  if (patientDetailsSection) {
+    patientDetailsSection.classList.add('hidden');
+  }
   if (!query || query.trim() === '') {
     tableBody.innerHTML = '';
     if (patientSearchStatus) patientSearchStatus.textContent = 'Enter search term to find patients.';
@@ -138,6 +142,9 @@ async function searchPatients(query) {
   tableBody.innerHTML = '';
   if (rows.length === 0) {
     patientSearchStatus.textContent = 'No patients found.';
+    if (patientDetailsSection) {
+      patientDetailsSection.classList.add('hidden');
+    }
     return;
   }
   rows.forEach((row) => {
@@ -221,7 +228,11 @@ function applyPrivileges(user) {
   const allowed = new Set();
 
   if (fullAccess) {
-    allSections.forEach((el) => el.classList.remove('hidden'));
+    allSections.forEach((el) => {
+      if (el.id !== 'patient-details') {
+        el.classList.remove('hidden');
+      }
+    });
     navLinks.forEach((el) => el.classList.remove('hidden'));
     return;
   }
@@ -236,7 +247,9 @@ function applyPrivileges(user) {
 
   allSections.forEach((el) => {
     const key = el.getAttribute('data-section');
-    if (!key || allowed.has(key)) {
+    if (el.id === 'patient-details') {
+      el.classList.add('hidden');
+    } else if (!key || allowed.has(key)) {
       el.classList.remove('hidden');
     } else {
       el.classList.add('hidden');
@@ -861,6 +874,9 @@ tableBody.addEventListener('click', async (e) => {
   const patient = await window.api.getPatient(Number(id));
   if (!patient) return;
   fillPatientDetailForm(patient);
+  if (patientDetailsSection) {
+    patientDetailsSection.classList.remove('hidden');
+  }
   if (action === 'view') {
     setPatientDetailReadonly(true);
     isPatientFormEditing = false;
@@ -1377,7 +1393,9 @@ function handleNavigation() {
   document.getElementById('appSidebar').classList.remove('hidden');
   
   allSections.forEach(section => {
-    if (section.id === hash || section.getAttribute('data-section') === hash) {
+    if (section.id === 'patient-details') {
+      section.classList.add('hidden');
+    } else if (section.id === hash || section.getAttribute('data-section') === hash) {
       section.classList.remove('hidden');
     } else {
       section.classList.add('hidden');
@@ -1399,7 +1417,7 @@ function handleNavigation() {
   });
   
   if (hash === 'patients') {
-    document.querySelectorAll('[data-section="patients"]').forEach(el => el.classList.remove('hidden'));
+    document.querySelectorAll('[data-section="patients"]:not(#patient-details)').forEach(el => el.classList.remove('hidden'));
   }
   if (hash === 'visits') {
     document.querySelectorAll('[data-section="visits"]').forEach(el => el.classList.remove('hidden'));
