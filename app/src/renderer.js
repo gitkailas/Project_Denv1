@@ -38,6 +38,12 @@ const visitPhoneSearchInput = document.getElementById('visitPhoneSearch');
 const visitPhoneSearchBtn = document.getElementById('visitPhoneSearchBtn');
 const visitPhoneSearchStatus = document.getElementById('visitPhoneSearchStatus');
 const visitDoctorSelect = document.getElementById('visitDoctor');
+const visitTokenNumberInput = document.getElementById('visitTokenNumber');
+const visitIsWalkInInput = document.getElementById('visitIsWalkIn');
+const appointmentInfoDiv = document.getElementById('appointmentInfo');
+const appointmentTokenSpan = document.getElementById('appointmentToken');
+const appointmentDoctorNameSpan = document.getElementById('appointmentDoctorName');
+const visitAppointmentIdInput = document.getElementById('visitAppointmentId');
 const treatmentForm = document.getElementById('treatmentForm');
 const treatmentStatusEl = document.getElementById('treatmentStatus');
 const treatmentVisitSelect = document.getElementById('treatmentVisit');
@@ -319,11 +325,16 @@ async function loadVisits() {
   visitsTableBody.innerHTML = '';
   rows.forEach((row) => {
     const doctorName = row.doctor_code
-      ? `${row.doctor_code} ${row.doctor_first_name || ''} ${row.doctor_last_name || ''}`.trim()
+      ? `${row.doctor_first_name || ''} ${row.doctor_last_name || ''}`.trim()
       : '';
+    const tokenDisplay = row.token_number 
+      ? String(row.token_number).padStart(3, '0')
+      : '-';
     const tr = document.createElement('tr');
     tr.innerHTML = `
+      <td>${row.visit_number || ''}</td>
       <td>${row.visit_date}</td>
+      <td>${tokenDisplay}</td>
       <td>${row.patient_code} - ${row.first_name} ${row.last_name}</td>
       <td>${doctorName}</td>
       <td>${row.chief_complaint || ''}</td>
@@ -443,21 +454,29 @@ async function loadDoctorOptions() {
     const rows = await window.api.listDoctorsBasic({ actor: currentUser || null });
     visitDoctorSelect.innerHTML = '';
     appointmentDoctorSelect.innerHTML = '';
-    const placeholder = document.createElement('option');
-    placeholder.value = '';
-    placeholder.textContent = 'Select doctor';
-    visitDoctorSelect.appendChild(placeholder);
-    appointmentDoctorSelect.appendChild(placeholder.cloneNode(true));
-    rows.forEach((row) => {
-      const label = `${row.doctor_code} - ${row.first_name} ${row.last_name}${row.specialization ? ' (' + row.specialization + ')' : ''}`;
-      const option = document.createElement('option');
-      option.value = row.id;
-      option.textContent = label;
-      visitDoctorSelect.appendChild(option);
-      const option2 = option.cloneNode(true);
-      appointmentDoctorSelect.appendChild(option2);
-    });
+    if (rows.length === 0) {
+      // No doctors available: show "No doctors" instead of placeholder
+      visitDoctorSelect.innerHTML = '<option value=\"\">No doctors</option>';
+      appointmentDoctorSelect.innerHTML = '<option value=\"\">No doctors</option>';
+    } else {
+      // Doctors available: add placeholder and options
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Select doctor';
+      visitDoctorSelect.appendChild(placeholder);
+      appointmentDoctorSelect.appendChild(placeholder.cloneNode(true));
+      rows.forEach((row) => {
+        const label = `${row.doctor_code} - ${row.first_name} ${row.last_name}${row.specialization ? ' (' + row.specialization + ')' : ''}`;
+        const option = document.createElement('option');
+        option.value = row.id;
+        option.textContent = label;
+        visitDoctorSelect.appendChild(option);
+        const option2 = option.cloneNode(true);
+        appointmentDoctorSelect.appendChild(option2);
+      });
+    }
   } catch (err) {
+    // Error case: remains unchanged
     visitDoctorSelect.innerHTML = '<option value=\"\">No doctors</option>';
     appointmentDoctorSelect.innerHTML = '<option value=\"\">No doctors</option>';
   }
@@ -492,7 +511,7 @@ async function loadInvoices() {
 }
 
 async function loadInvoiceOptions() {
-  const rows = await window.api.listInvoices();
+  const rows = await window.api.listInvoices({ actor: currentUser || null });
   invoiceItemInvoiceSelect.innerHTML = '';
   paymentInvoiceSelect.innerHTML = '';
   const placeholder = document.createElement('option');
@@ -972,18 +991,54 @@ visitPhoneSearchBtn.addEventListener('click', async () => {
   } else if (matches.length === 1) {
     visitPatientSelect.value = String(matches[0].id);
     visitPhoneSearchStatus.textContent = 'Patient selected.';
+    await checkPatientAppointment(matches[0].id);
   } else {
     visitPhoneSearchStatus.textContent = `${matches.length} patients found. Select one.`;
-    // Make dropdown show all matches by default
-    visitPatientSelect.size = Math.min(matches.length + 1, 10); // +1 for placeholder, max 10
+    visitPatientSelect.size = Math.min(matches.length + 1, 10);
     visitPatientSelect.focus();
   }
 
-  // Reset select size when user clicks away
   visitPatientSelect.addEventListener('blur', () => {
     visitPatientSelect.size = 1;
   });
 });
+
+visitPatientSelect.addEventListener('change', async () => {
+  const patientId = visitPatientSelect.value;
+  if (patientId) {
+    await checkPatientAppointment(patientId);
+  }
+});
+
+async function checkPatientAppointment(patientId) {
+  const today = new Date().toISOString().split('T')[0];
+  const appointment = await window.api.getPatientTodayAppointment(
+    patientId, 
+    today, 
+    { actor: currentUser || null }
+  );
+  
+  if (appointment && appointment.id) {
+    appointmentInfoDiv.classList.remove('hidden');
+    appointmentTokenSpan.textContent = String(appointment.token_number).padStart(3, '0');
+    appointmentDoctorNameSpan.textContent = `${appointment.doctor_first_name || ''} ${appointment.doctor_last_name || ''}`.trim();
+    visitAppointmentIdInput.value = appointment.id;
+    visitTokenNumberInput.value = String(appointment.token_number).padStart(3, '0');
+    visitIsWalkInInput.value = '0';
+    
+    if (appointment.doctor_id) {
+      visitDoctorSelect.value = String(appointment.doctor_id);
+    }
+    visitPhoneSearchStatus.textContent = 'Appointment found! Token and doctor auto-populated.';
+  } else {
+    appointmentInfoDiv.classList.add('hidden');
+    visitAppointmentIdInput.value = '';
+    visitIsWalkInInput.value = '1';
+    visitTokenNumberInput.value = '';
+    visitTokenNumberInput.placeholder = 'Auto (Walk-in)';
+    visitPhoneSearchStatus.textContent = 'No appointment found. This will be a walk-in visit.';
+  }
+}
 
 appointmentsTableBody.addEventListener('change', async (e) => {
   const target = e.target;
@@ -1113,15 +1168,29 @@ visitForm.addEventListener('submit', async (e) => {
   data.actor = currentUser || null;
   data.actor_id = currentUser ? currentUser.id : null;
   data.actor_username = currentUser ? currentUser.username : null;
+  
+  data.appointment_id = data.appointment_id ? Number(data.appointment_id) : null;
+  data.is_walk_in = data.is_walk_in === '1' ? 1 : 0;
+  
   const result = await window.api.addVisit(data);
 
-  if (result.ok) {
+  if (result.ok === true) {
     visitForm.reset();
-    visitStatusEl.textContent = 'Saved.';
+    appointmentInfoDiv.classList.add('hidden');
+    visitTokenNumberInput.value = '';
+    visitTokenNumberInput.placeholder = 'Auto-generated';
+    visitAppointmentIdInput.value = '';
+    visitIsWalkInInput.value = '0';
+    const message = result.visit_number 
+      ? `Visit created! Visit ID: ${result.visit_number}, Token: ${String(result.token_number || '').padStart(3, '0')}`
+      : 'Visit created successfully!';
+    visitStatusEl.textContent = message;
+    alert(message);
     await loadVisits();
     await loadVisitOptions();
   } else {
-    visitStatusEl.textContent = 'Failed to save.';
+    const errorMsg = result?.error || 'Failed to save visit.';
+    visitStatusEl.textContent = errorMsg;
   }
 });
 
@@ -1360,6 +1429,11 @@ document.querySelectorAll('.home-card').forEach(card => {
 });
 
 async function loadAllData() {
+  const today = new Date().toISOString().split('T')[0];
+  const visitDateInput = document.querySelector('input[name="visit_date"]');
+  if (visitDateInput) {
+    visitDateInput.value = today;
+  }
   if (canAccessSection('patients')) {
     await loadPatientOptions();
   }
@@ -1384,12 +1458,10 @@ async function loadAllData() {
     await loadPrescriptionOptions();
     await loadPrescriptionItems();
   }
-  if (canAccessSection('doctors')) {
-    await loadDoctors();
+  if (canAccessSection('visits') || canAccessSection('appointments') || canAccessSection('doctors')) {
     await loadDoctorOptions();
+    await loadDoctors();
   }
-
-  showLogin();
 }
 
 

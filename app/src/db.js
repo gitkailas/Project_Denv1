@@ -25,7 +25,8 @@ function initDb() {
   return new Promise((resolve, reject) => {
     database.exec(schemaSql, (err) => {
       if (err) return reject(err);
-      ensureDoctorColumns(database)
+      ensureVisitColumns(database)
+        .then(() => ensureDoctorColumns(database))
         .then(() => ensurePatientMedicalHistoryColumns(database))
         .then(() => ensureAdminUser(database))
         .then(() => ensureClinicSettings(database))
@@ -285,6 +286,29 @@ function ensureDoctorColumns(database) {
         }
         Promise.all(tasks).then(resolve).catch(reject);
       });
+    });
+  });
+}
+
+function ensureVisitColumns(database) {
+  return new Promise((resolve, reject) => {
+    database.all(`SELECT name FROM pragma_table_info('visits')`, (err, rows) => {
+      if (err) return reject(err);
+      const visitCols = rows.map((r) => r.name);
+      const tasks = [];
+      if (!visitCols.includes('visit_number')) {
+        tasks.push(runSql(database, 'ALTER TABLE visits ADD COLUMN visit_number TEXT'));
+      }
+      if (!visitCols.includes('appointment_id')) {
+        tasks.push(runSql(database, 'ALTER TABLE visits ADD COLUMN appointment_id INTEGER'));
+      }
+      if (!visitCols.includes('token_number')) {
+        tasks.push(runSql(database, 'ALTER TABLE visits ADD COLUMN token_number INTEGER'));
+      }
+      if (!visitCols.includes('is_walk_in')) {
+        tasks.push(runSql(database, 'ALTER TABLE visits ADD COLUMN is_walk_in INTEGER DEFAULT 0'));
+      }
+      Promise.all(tasks).then(resolve).catch(reject);
     });
   });
 }
@@ -666,6 +690,27 @@ function listVisitsBasic() {
     database.all(sql, (err, rows) => {
       if (err) return reject(err);
       resolve(rows || []);
+    });
+  });
+}
+
+function getPatientTodayAppointment(patientId, date) {
+  const database = getDb();
+  const sql = `
+    SELECT a.id, a.token_number, a.doctor_id, a.appointment_time, a.reason,
+           d.doctor_code, d.first_name AS doctor_first_name, d.last_name AS doctor_last_name
+    FROM appointments a
+    LEFT JOIN doctors d ON d.id = a.doctor_id
+    WHERE a.patient_id = ?
+      AND date(a.appointment_date) = date(?)
+      AND (a.status = 'Scheduled' OR a.status IS NULL OR a.status = '')
+    ORDER BY a.token_number ASC
+    LIMIT 1
+  `;
+  return new Promise((resolve, reject) => {
+    database.get(sql, [patientId, date], (err, row) => {
+      if (err) return reject(err);
+      resolve(row || null);
     });
   });
 }
@@ -1182,6 +1227,7 @@ module.exports = {
   insertVisit,
   listVisits,
   listVisitsBasic,
+  getPatientTodayAppointment,
   insertTreatment,
   listTreatments,
   insertAppointment,

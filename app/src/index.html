@@ -238,9 +238,9 @@
           <form id="visitForm">
             <div class="grid">
               <label class="full">
-                Search by Mobile Number or Name
+                Search by Mobile Number, Patient Code or Name
                 <div class="inline">
-                  <input id="visitPhoneSearch" type="text" placeholder="Enter mobile number or name" />
+                  <input id="visitPhoneSearch" type="Enter mobile number, patient code or nametext" placeholder="" />
                   <button type="button" id="visitPhoneSearchBtn">Search</button>
                 </div>
                 <span id="visitPhoneSearchStatus" class="muted"></span>
@@ -249,15 +249,26 @@
                 Patient
                 <select name="patient_id" id="visitPatient" required></select>
               </label>
-              <label class="full">
-                Doctor
-                <select name="doctor_id" id="visitDoctor"></select>
+              
+              <div id="appointmentInfo" class="full hidden" style="background: #e8f5e9; padding: 10px; border-radius: 4px; margin-bottom: 10px;">
+                <strong>Appointment Found:</strong> Token <span id="appointmentToken">-</span> | Dr. <span id="appointmentDoctorName">-</span>
+                <input type="hidden" name="appointment_id" id="visitAppointmentId" value="" />
+              </div>
+              
+              <label>
+                Token Number
+                <input type="text" id="visitTokenNumber" readonly placeholder="Auto-generated" />
+                <input type="hidden" name="is_walk_in" id="visitIsWalkIn" value="0" />
               </label>
               <label>
                 Visit Date
                 <input name="visit_date" type="date" required />
               </label>
-              <label>
+              <label class="full">
+                Doctor
+                <select name="doctor_id" id="visitDoctor"></select>
+              </label>
+              <label class="full">
                 Chief Complaint
                 <input name="chief_complaint" />
               </label>
@@ -398,7 +409,9 @@
           <table>
             <thead>
               <tr>
+                <th>Visit ID</th>
                 <th>Date</th>
+                <th>Token</th>
                 <th>Patient</th>
                 <th>Doctor</th>
                 <th>Complaint</th>

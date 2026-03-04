@@ -26,6 +26,7 @@ const {
   insertVisit,
   listVisits,
   listVisitsBasic,
+  getPatientTodayAppointment,
   insertTreatment,
   listTreatments,
   insertAppointment,
@@ -442,6 +443,11 @@ ipcMain.handle('visits:add', async (_event, payload) => {
     dialog.showErrorBox('Add Visit Failed', err.message);
     return { ok: false, error: err.message };
   }
+});
+
+ipcMain.handle('visits:get-patient-appointment', async (_event, patientId, date, payload) => {
+  ensurePrivilege(payload && payload.actor, 'visits');
+  return getPatientTodayAppointment(patientId, date || new Date().toISOString().split('T')[0]);
 });
 
 ipcMain.handle('treatments:list', async (_event, payload) => {

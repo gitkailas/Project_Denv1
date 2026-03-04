@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('api', {
   listVisits: (payload) => ipcRenderer.invoke('visits:list', payload),
   listVisitsBasic: (payload) => ipcRenderer.invoke('visits:list-basic', payload),
   addVisit: (payload) => ipcRenderer.invoke('visits:add', payload),
+  getPatientTodayAppointment: (patientId, date, payload) => 
+    ipcRenderer.invoke('visits:get-patient-appointment', patientId, date, payload),
   listTreatments: (payload) => ipcRenderer.invoke('treatments:list', payload),
   addTreatment: (payload) => ipcRenderer.invoke('treatments:add', payload),
   listAppointments: (payload) => ipcRenderer.invoke('appointments:list', payload),
