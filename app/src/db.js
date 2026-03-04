@@ -284,6 +284,9 @@ function ensureDoctorColumns(database) {
         if (!apptCols.includes('doctor_id')) {
           tasks.push(runSql(database, 'ALTER TABLE appointments ADD COLUMN doctor_id INTEGER'));
         }
+        if (!apptCols.includes('token_number')) {
+          tasks.push(runSql(database, 'ALTER TABLE appointments ADD COLUMN token_number INTEGER'));
+        }
         Promise.all(tasks).then(resolve).catch(reject);
       });
     });
@@ -759,20 +762,42 @@ function listTreatments() {
   });
 }
 
-function insertAppointment(appointment) {
+function getNextTokenNumber(doctorId, appointmentDate) {
+  const database = getDb();
+  const sql = `
+    SELECT MAX(token_number) as max_token
+    FROM appointments
+    WHERE doctor_id = ? AND date(appointment_date) = date(?)
+  `;
+  return new Promise((resolve, reject) => {
+    database.get(sql, [doctorId, appointmentDate], (err, row) => {
+      if (err) return reject(err);
+      const nextToken = row && row.max_token ? row.max_token + 1 : 1;
+      resolve(nextToken);
+    });
+  });
+}
+
+async function insertAppointment(appointment) {
   const database = getDb();
   const sql = `
     INSERT INTO appointments (
-      patient_id, doctor_id, appointment_date, appointment_time,
+      patient_id, doctor_id, appointment_date, appointment_time, token_number,
       reason, status, notes
-    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `;
+
+  let tokenNumber = null;
+  if (appointment.doctor_id && appointment.appointment_date) {
+    tokenNumber = await getNextTokenNumber(appointment.doctor_id, appointment.appointment_date);
+  }
 
   const values = [
     appointment.patient_id,
     appointment.doctor_id || null,
     appointment.appointment_date,
     appointment.appointment_time || null,
+    tokenNumber,
     appointment.reason || null,
     appointment.status || null,
     appointment.notes || null
@@ -781,7 +806,7 @@ function insertAppointment(appointment) {
   return new Promise((resolve, reject) => {
     database.run(sql, values, function onRun(err) {
       if (err) return reject(err);
-      resolve({ id: this.lastID });
+      resolve({ id: this.lastID, token_number: tokenNumber });
     });
   });
 }
@@ -790,7 +815,7 @@ function listAppointments(filters) {
   const database = getDb();
   const filterDate = filters && filters.date ? filters.date : null;
   let sql = `
-    SELECT a.id, a.appointment_date, a.appointment_time,
+    SELECT a.id, a.appointment_date, a.appointment_time, a.token_number,
            a.reason, a.status, a.notes, a.created_at,
            p.patient_code, p.first_name, p.last_name, p.phone,
            d.doctor_code, d.first_name AS doctor_first_name, d.last_name AS doctor_last_name

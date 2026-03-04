@@ -438,7 +438,7 @@ ipcMain.handle('visits:add', async (_event, payload) => {
       });
     }
 
-    return { ok: true, id: result.id };
+    return { ok: true, id: result.id, token_number: result.token_number };
   } catch (err) {
     dialog.showErrorBox('Add Visit Failed', err.message);
     return { ok: false, error: err.message };

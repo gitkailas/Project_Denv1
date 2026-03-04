@@ -413,7 +413,9 @@ async function loadAppointments(dateFilter = null) {
       ? `${row.doctor_code} ${row.doctor_first_name || ''} ${row.doctor_last_name || ''}`.trim()
       : '';
     const patientName = `${row.first_name} ${row.last_name}`.trim();
+    const tokenDisplay = row.token_number ? String(row.token_number).padStart(3, '0') : '-';
     tr.innerHTML = `
+      <td>${tokenDisplay}</td>
       <td>${row.appointment_date}</td>
       <td>${row.appointment_time || ''}</td>
       <td>${row.patient_code} ${row.first_name} ${row.last_name}</td>
@@ -1259,7 +1261,10 @@ appointmentForm.addEventListener('submit', async (e) => {
 
   if (result.ok) {
     appointmentForm.reset();
-    appointmentStatusEl.textContent = 'Saved.';
+    const tokenMsg = result.token_number 
+      ? `Appointment saved! Token: ${String(result.token_number).padStart(3, '0')}`
+      : 'Appointment saved.';
+    appointmentStatusEl.textContent = tokenMsg;
     await loadAppointments();
   } else {
     appointmentStatusEl.textContent = 'Failed to save.';

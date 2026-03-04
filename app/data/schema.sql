@@ -89,6 +89,7 @@ CREATE TABLE IF NOT EXISTS appointments (
   doctor_id INTEGER,
   appointment_date TEXT NOT NULL,
   appointment_time TEXT,
+  token_number INTEGER,
   reason TEXT,
   status TEXT,
   notes TEXT,
