@@ -1262,9 +1262,10 @@ appointmentForm.addEventListener('submit', async (e) => {
   if (result.ok) {
     appointmentForm.reset();
     const tokenMsg = result.token_number 
-      ? `Appointment saved! Token: ${String(result.token_number).padStart(3, '0')}`
-      : 'Appointment saved.';
+      ? `Appointment has been created! Token: ${String(result.token_number).padStart(3, '0')}`
+      : 'Appointment has been created!';
     appointmentStatusEl.textContent = tokenMsg;
+    alert(tokenMsg);
     await loadAppointments();
   } else {
     appointmentStatusEl.textContent = 'Failed to save.';

@@ -482,53 +482,61 @@ ipcMain.handle('appointments:add', async (_event, payload) => {
       details: `Created appointment ${result.id}`
     });
 
-    const token = process.env.WHATSAPP_TOKEN;
-    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-    const templateName = process.env.WHATSAPP_TEMPLATE_APPOINTMENT_CONFIRMED || 'appointment_confirmed';
-    const templateLang = process.env.WHATSAPP_TEMPLATE_LANG || 'en_US';
-    const patient = await getPatientContactById(payload.patient_id);
-    const doctor = payload.doctor_id ? await getDoctorById(payload.doctor_id) : null;
-    const to = normalizePhoneNumber(patient && patient.phone ? patient.phone : '');
+    const returnResponse = { ok: true, id: result.id, token_number: result.token_number };
 
-    if (token && phoneNumberId && to) {
-      const params = [
-        `${patient.first_name || ''} ${patient.last_name || ''}`.trim(),
-        payload.appointment_date,
-        payload.appointment_time || '',
-        doctor ? `${doctor.first_name || ''} ${doctor.last_name || ''}`.trim() : ''
-      ];
-      const waResult = await sendWhatsAppTemplate({
-        to,
-        templateName,
-        templateLang,
-        phoneNumberId,
-        token,
-        parameters: params
-      });
-      await addAuditLog({
-        user_id: payload.actor_id || null,
-        username: payload.actor_username || null,
-        action: 'whatsapp_response',
-        details: `${waResult.status}: ${waResult.body}`
-      });
-      await addAuditLog({
-        user_id: payload.actor_id || null,
-        username: payload.actor_username || null,
-        action: 'whatsapp_send',
-        details: waResult.ok
-          ? `WhatsApp sent to ${to} for appointment ${result.id}`
-          : `WhatsApp failed (${waResult.status}) for appointment ${result.id}`
-      });
-    } else {
-      await addAuditLog({
-        user_id: payload.actor_id || null,
-        username: payload.actor_username || null,
-        action: 'whatsapp_skip',
-        details: `WhatsApp not sent (missing token/phone/number id) for appointment ${result.id}`
-      });
-    }
+    setImmediate(async () => {
+      try {
+        const token = process.env.WHATSAPP_TOKEN;
+        const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+        const templateName = process.env.WHATSAPP_TEMPLATE_APPOINTMENT_CONFIRMED || 'appointment_confirmed';
+        const templateLang = process.env.WHATSAPP_TEMPLATE_LANG || 'en_US';
+        const patient = await getPatientContactById(payload.patient_id);
+        const doctor = payload.doctor_id ? await getDoctorById(payload.doctor_id) : null;
+        const to = normalizePhoneNumber(patient && patient.phone ? patient.phone : '');
 
-    return { ok: true, id: result.id };
+        if (token && phoneNumberId && to) {
+          const params = [
+            `${patient.first_name || ''} ${patient.last_name || ''}`.trim(),
+            payload.appointment_date,
+            payload.appointment_time || '',
+            doctor ? `${doctor.first_name || ''} ${doctor.last_name || ''}`.trim() : ''
+          ];
+          const waResult = await sendWhatsAppTemplate({
+            to,
+            templateName,
+            templateLang,
+            phoneNumberId,
+            token,
+            parameters: params
+          });
+          await addAuditLog({
+            user_id: payload.actor_id || null,
+            username: payload.actor_username || null,
+            action: 'whatsapp_response',
+            details: `${waResult.status}: ${waResult.body}`
+          });
+          await addAuditLog({
+            user_id: payload.actor_id || null,
+            username: payload.actor_username || null,
+            action: 'whatsapp_send',
+            details: waResult.ok
+              ? `WhatsApp sent to ${to} for appointment ${result.id}`
+              : `WhatsApp failed (${waResult.status}) for appointment ${result.id}`
+          });
+        } else {
+          await addAuditLog({
+            user_id: payload.actor_id || null,
+            username: payload.actor_username || null,
+            action: 'whatsapp_skip',
+            details: `WhatsApp not sent (missing token/phone/number id) for appointment ${result.id}`
+          });
+        }
+      } catch (waErr) {
+        console.error('WhatsApp sending error:', waErr.message);
+      }
+    });
+
+    return returnResponse;
   } catch (err) {
     dialog.showErrorBox('Add Appointment Failed', err.message);
     return { ok: false, error: err.message };
