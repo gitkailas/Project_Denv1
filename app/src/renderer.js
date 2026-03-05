@@ -55,6 +55,7 @@ const appointmentStatusEl = document.getElementById('appointmentStatus');
 const appointmentPatientSelect = document.getElementById('appointmentPatient');
 const appointmentsTableBody = document.getElementById('appointmentsTable');
 const appointmentDoctorSelect = document.getElementById('appointmentDoctor');
+const appointmentDateInput = document.getElementById('appointmentDate');
 const appointmentReminderStatus = document.getElementById('appointmentReminderStatus');
 const appointmentFilterDate = document.getElementById('appointmentFilterDate');
 const appointmentFilterBtn = document.getElementById('appointmentFilterBtn');
@@ -1465,6 +1466,10 @@ function handleNavigation() {
   }
   if (hash === 'appointments') {
     document.querySelectorAll('[data-section="appointments"]').forEach(el => el.classList.remove('hidden'));
+    const today = new Date().toISOString().split('T')[0];
+    if (appointmentDateInput) {
+      appointmentDateInput.min = today;
+    }
   }
   if (hash === 'doctors') {
     document.querySelectorAll('[data-section="doctors"]').forEach(el => el.classList.remove('hidden'));
