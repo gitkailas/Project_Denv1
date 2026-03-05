@@ -447,10 +447,7 @@ ipcMain.handle('visits:add', async (_event, payload) => {
       });
     }
 
-    const successMessage = `Visit created! Visit ID: ${result.visit_number}, Token: ${String(result.token_number).padStart(3, '0')}`;
-    dialog.showMessageBox({ type: 'info', title: 'Success', message: successMessage });
-    logToFile('Showing success dialog');
-    
+    logToFile('Visit created successfully, returning result');
     return { ok: true, id: result.id, visit_number: result.visit_number, token_number: result.token_number };
   } catch (err) {
     logToFile('visits:add error: ' + err.message);

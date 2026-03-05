@@ -1227,45 +1227,37 @@ visitForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   visitStatusEl.textContent = 'Saving...';
 
-  try {
-    const data = Object.fromEntries(new FormData(visitForm).entries());
-    data.actor = currentUser || null;
-    data.actor_id = currentUser ? currentUser.id : null;
-    data.actor_username = currentUser ? currentUser.username : null;
-    
-    data.appointment_id = data.appointment_id ? Number(data.appointment_id) : null;
-    data.is_walk_in = data.is_walk_in === '1' ? 1 : 0;
-    data.token_number = visitTokenNumberInput.value;
-    
-    console.log('Submitting visit data:', data);
-    const result = await window.api.addVisit(data);
-    console.log('Visit result:', result);
+  const data = Object.fromEntries(new FormData(visitForm).entries());
+  data.actor = currentUser || null;
+  data.actor_id = currentUser ? currentUser.id : null;
+  data.actor_username = currentUser ? currentUser.username : null;
+  
+  data.appointment_id = data.appointment_id ? Number(data.appointment_id) : null;
+  data.is_walk_in = data.is_walk_in === '1' ? 1 : 0;
+  data.token_number = visitTokenNumberInput.value;
+  
+  const result = await window.api.addVisit(data);
 
-    if (result && result.ok === true) {
-      const today = new Date().toISOString().split('T')[0];
-      visitForm.reset();
-      visitDateInput.value = today;
-      appointmentInfoDiv.classList.add('hidden');
-      visitTokenNumberInput.value = '';
-      visitTokenNumberInput.placeholder = 'Auto-generated';
-      visitAppointmentIdInput.value = '';
-      visitIsWalkInInput.value = '0';
-      visitDoctorSelect.disabled = false;
-      visitPhoneSearchStatus.textContent = '';
-      const message = result.visit_number 
-        ? `Visit created! Visit ID: ${result.visit_number}, Token: ${String(result.token_number || '').padStart(3, '0')}`
-        : 'Visit created successfully!';
-      alert(message);
-      visitStatusEl.textContent = 'Visit has been created!';
-      await loadVisits();
-      await loadVisitOptions();
-    } else {
-      const errorMsg = result?.error || 'Failed to save visit.';
-      visitStatusEl.textContent = errorMsg;
-    }
-  } catch (err) {
-    console.error('Visit save error:', err);
-    visitStatusEl.textContent = 'Error: ' + err.message;
+  if (result.ok) {
+    const today = new Date().toISOString().split('T')[0];
+    visitForm.reset();
+    visitDateInput.value = today;
+    appointmentInfoDiv.classList.add('hidden');
+    visitTokenNumberInput.value = '';
+    visitTokenNumberInput.placeholder = 'Auto-generated';
+    visitAppointmentIdInput.value = '';
+    visitIsWalkInInput.value = '0';
+    visitDoctorSelect.disabled = false;
+    visitPhoneSearchStatus.textContent = '';
+    const message = result.visit_number 
+      ? `Visit created! Visit ID: ${result.visit_number}, Token: ${String(result.token_number || '').padStart(3, '0')}`
+      : 'Visit created successfully!';
+    alert(message);
+    visitStatusEl.textContent = 'Visit has been created!';
+    await loadVisits();
+    await loadVisitOptions();
+  } else {
+    visitStatusEl.textContent = result?.error || 'Failed to save visit.';
   }
 });
 
