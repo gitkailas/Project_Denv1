@@ -458,8 +458,28 @@ function getNextPatientCode() {
   });
 }
 
+function checkPhoneExists(phone) {
+  if (!phone) return Promise.resolve(false);
+  const database = getDb();
+  const sql = `SELECT id FROM patients WHERE phone = ?`;
+  return new Promise((resolve, reject) => {
+    database.get(sql, [phone], (err, row) => {
+      if (err) return reject(err);
+      resolve(!!row);
+    });
+  });
+}
+
 async function insertPatient(patient) {
   const database = getDb();
+  
+  if (patient.phone) {
+    const phoneExists = await checkPhoneExists(patient.phone);
+    if (phoneExists) {
+      throw new Error('Phone number already exists');
+    }
+  }
+  
   const patientCode = await getNextPatientCode();
 
   const sql = `
