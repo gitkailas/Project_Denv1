@@ -250,6 +250,11 @@
                 <select name="patient_id" id="visitPatient" required></select>
               </label>
               
+              <label>
+                Visit Date
+                <input name="visit_date" id="visitDate" type="date" required />
+              </label>
+              
               <div id="appointmentInfo" class="full hidden" style="background: #e8f5e9; padding: 10px; border-radius: 4px; margin-bottom: 10px;">
                 <strong>Appointment Found:</strong> Token <span id="appointmentToken">-</span> | Dr. <span id="appointmentDoctorName">-</span>
                 <input type="hidden" name="appointment_id" id="visitAppointmentId" value="" />
@@ -259,10 +264,6 @@
                 Token Number
                 <input type="text" id="visitTokenNumber" readonly placeholder="Auto-generated" />
                 <input type="hidden" name="is_walk_in" id="visitIsWalkIn" value="0" />
-              </label>
-              <label>
-                Visit Date
-                <input name="visit_date" id="visitDate" type="date" required />
               </label>
               <label class="full">
                 Doctor
