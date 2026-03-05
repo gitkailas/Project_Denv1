@@ -187,7 +187,7 @@ ipcMain.handle('patients:add', async (_event, payload) => {
       action: 'patient_create',
       details: `Created patient ${result.id}`
     });
-    return { ok: true, id: result.id };
+    return { ok: true, id: result.id, patient_code: result.patient_code };
   } catch (err) {
     dialog.showErrorBox('Add Patient Failed', err.message);
     return { ok: false, error: err.message };
