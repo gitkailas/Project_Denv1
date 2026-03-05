@@ -1239,7 +1239,9 @@ visitForm.addEventListener('submit', async (e) => {
   const result = await window.api.addVisit(data);
 
   if (result.ok === true) {
+    const today = new Date().toISOString().split('T')[0];
     visitForm.reset();
+    visitDateInput.value = today;
     appointmentInfoDiv.classList.add('hidden');
     visitTokenNumberInput.value = '';
     visitTokenNumberInput.placeholder = 'Auto-generated';
@@ -1250,8 +1252,8 @@ visitForm.addEventListener('submit', async (e) => {
     const message = result.visit_number 
       ? `Visit created! Visit ID: ${result.visit_number}, Token: ${String(result.token_number || '').padStart(3, '0')}`
       : 'Visit created successfully!';
-    visitStatusEl.textContent = message;
     alert(message);
+    visitStatusEl.textContent = 'Visit has been created!';
     await loadVisits();
     await loadVisitOptions();
   } else {
