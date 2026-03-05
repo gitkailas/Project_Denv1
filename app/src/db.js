@@ -416,7 +416,7 @@ function listDoctorsBasic() {
   const sql = `
     SELECT id, doctor_code, first_name, last_name, specialization
     FROM doctors
-    ORDER BY last_name, first_name
+    ORDER BY LOWER(first_name), LOWER(last_name)
   `;
   return new Promise((resolve, reject) => {
     database.all(sql, (err, rows) => {
@@ -590,7 +590,7 @@ function listPatientsBasic() {
   const sql = `
     SELECT id, patient_code, first_name, last_name
     FROM patients
-    ORDER BY last_name, first_name
+    ORDER BY LOWER(first_name), LOWER(last_name)
   `;
 
   return new Promise((resolve, reject) => {
