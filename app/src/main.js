@@ -3,6 +3,13 @@ const fs = require('fs');
 const https = require('https');
 require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+
+const logFile = path.join(__dirname, '..', 'debug.log');
+function logToFile(message) {
+  const timestamp = new Date().toISOString();
+  fs.appendFileSync(logFile, `[${timestamp}] ${message}\n`);
+}
+
 const {
   initDb,
   insertPatient,
@@ -387,8 +394,10 @@ ipcMain.handle('visits:list-basic', async (_event, payload) => {
 
 ipcMain.handle('visits:add', async (_event, payload) => {
   try {
+    logToFile('visits:add called with payload: ' + JSON.stringify(payload));
     ensurePrivilege(payload.actor, 'visits');
     const result = await insertVisit(payload);
+    logToFile('insertVisit result: ' + JSON.stringify(result));
     await addAuditLog({
       user_id: payload.actor_id || null,
       username: payload.actor_username || null,
@@ -440,6 +449,7 @@ ipcMain.handle('visits:add', async (_event, payload) => {
 
     return { ok: true, id: result.id, visit_number: result.visit_number, token_number: result.token_number };
   } catch (err) {
+    logToFile('visits:add error: ' + err.message);
     dialog.showErrorBox('Add Visit Failed', err.message);
     return { ok: false, error: err.message };
   }
