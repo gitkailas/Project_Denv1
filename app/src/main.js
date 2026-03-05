@@ -407,11 +407,14 @@ ipcMain.handle('visits:add', async (_event, payload) => {
     });
     logToFile('Audit log added');
 
+    logToFile('Getting patient contact info...');
     const token = process.env.WHATSAPP_TOKEN;
     const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
     const templateName = process.env.WHATSAPP_TEMPLATE_FEEDBACK_Q1 || 'feedback_q1';
     const templateLang = process.env.WHATSAPP_TEMPLATE_LANG || 'en_US';
+    logToFile('WhatsApp config loaded, patient_id: ' + payload.patient_id);
     const patient = await getPatientContactById(payload.patient_id);
+    logToFile('Patient contact: ' + JSON.stringify(patient));
     const to = normalizePhoneNumber(patient && patient.phone ? patient.phone : '');
     if (token && phoneNumberId && to) {
       const params = [
