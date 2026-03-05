@@ -398,12 +398,14 @@ ipcMain.handle('visits:add', async (_event, payload) => {
     ensurePrivilege(payload.actor, 'visits');
     const result = await insertVisit(payload);
     logToFile('insertVisit result: ' + JSON.stringify(result));
+    logToFile('insertVisit completed, about to add audit log');
     await addAuditLog({
       user_id: payload.actor_id || null,
       username: payload.actor_username || null,
       action: 'visit_create',
       details: `Created visit ${result.id}`
     });
+    logToFile('Audit log added');
 
     const token = process.env.WHATSAPP_TOKEN;
     const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
