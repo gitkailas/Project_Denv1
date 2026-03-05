@@ -1502,7 +1502,6 @@ document.querySelectorAll('.home-card').forEach(card => {
 
 async function loadAllData() {
   const today = new Date().toISOString().split('T')[0];
-  const visitDateInput = document.querySelector('input[name="visit_date"]');
   if (visitDateInput) {
     visitDateInput.value = today;
   }
