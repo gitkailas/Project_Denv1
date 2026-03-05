@@ -45,6 +45,7 @@ const appointmentInfoDiv = document.getElementById('appointmentInfo');
 const appointmentTokenSpan = document.getElementById('appointmentToken');
 const appointmentDoctorNameSpan = document.getElementById('appointmentDoctorName');
 const visitAppointmentIdInput = document.getElementById('visitAppointmentId');
+const visitDateInput = document.getElementById('visitDate');
 const treatmentForm = document.getElementById('treatmentForm');
 const treatmentStatusEl = document.getElementById('treatmentStatus');
 const treatmentVisitSelect = document.getElementById('treatmentVisit');
@@ -1015,8 +1016,12 @@ visitPhoneSearchBtn.addEventListener('click', async () => {
         : 'No patient found with this name.';
   } else if (matches.length === 1) {
     visitPatientSelect.value = String(matches[0].id);
-    visitPhoneSearchStatus.textContent = 'Patient selected.';
-    await checkPatientAppointment(matches[0].id);
+    const visitDate = visitDateInput.value;
+    if (visitDate) {
+      await checkPatientAppointment(matches[0].id, visitDate);
+    } else {
+      visitPhoneSearchStatus.textContent = 'Patient selected. Select Visit Date to check for appointment.';
+    }
   } else {
     visitPhoneSearchStatus.textContent = `${matches.length} patients found. Select one.`;
     visitPatientSelect.size = Math.min(matches.length + 1, 10);
@@ -1030,16 +1035,33 @@ visitPhoneSearchBtn.addEventListener('click', async () => {
 
 visitPatientSelect.addEventListener('change', async () => {
   const patientId = visitPatientSelect.value;
-  if (patientId) {
-    await checkPatientAppointment(patientId);
+  const visitDate = visitDateInput.value;
+  if (patientId && visitDate) {
+    await checkPatientAppointment(patientId, visitDate);
+  } else if (patientId) {
+    appointmentInfoDiv.classList.add('hidden');
+    visitAppointmentIdInput.value = '';
+    visitIsWalkInInput.value = '1';
+    visitTokenNumberInput.value = '';
+    visitTokenNumberInput.placeholder = 'Auto (Walk-in)';
+    visitDoctorSelect.disabled = false;
+    visitPhoneSearchStatus.textContent = 'Patient selected. Select Visit Date to check for appointment.';
   }
 });
 
-async function checkPatientAppointment(patientId) {
-  const today = new Date().toISOString().split('T')[0];
+visitDateInput.addEventListener('change', async () => {
+  const patientId = visitPatientSelect.value;
+  const visitDate = visitDateInput.value;
+  if (patientId && visitDate) {
+    await checkPatientAppointment(patientId, visitDate);
+  }
+});
+
+async function checkPatientAppointment(patientId, visitDate) {
+  const dateToCheck = visitDate || new Date().toISOString().split('T')[0];
   const appointment = await window.api.getPatientTodayAppointment(
     patientId, 
-    today, 
+    dateToCheck, 
     { actor: currentUser || null }
   );
   
@@ -1224,6 +1246,7 @@ visitForm.addEventListener('submit', async (e) => {
     visitAppointmentIdInput.value = '';
     visitIsWalkInInput.value = '0';
     visitDoctorSelect.disabled = false;
+    visitPhoneSearchStatus.textContent = '';
     const message = result.visit_number 
       ? `Visit created! Visit ID: ${result.visit_number}, Token: ${String(result.token_number || '').padStart(3, '0')}`
       : 'Visit created successfully!';
