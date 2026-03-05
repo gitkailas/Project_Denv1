@@ -1511,6 +1511,7 @@ async function loadAllData() {
     visitDateInput.value = today;
   }
   if (canAccessSection('patients')) {
+    await loadPatients();
     await loadPatientOptions();
   }
   if (canAccessSection('visits')) {
