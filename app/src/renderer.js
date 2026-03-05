@@ -1454,6 +1454,10 @@ function handleNavigation() {
   }
   if (hash === 'visits') {
     document.querySelectorAll('[data-section="visits"]').forEach(el => el.classList.remove('hidden'));
+    const today = new Date().toISOString().split('T')[0];
+    if (visitDateInput) {
+      visitDateInput.value = today;
+    }
   }
   if (hash === 'treatments') {
     document.querySelectorAll('[data-section="treatments"]').forEach(el => el.classList.remove('hidden'));
