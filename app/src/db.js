@@ -629,13 +629,54 @@ function findPatientsByPhoneOrName(query) {
   });
 }
 
-function insertVisit(visit) {
+function getNextVisitNumber() {
   const database = getDb();
+  const sql = `
+    SELECT MAX(CAST(SUBSTR(visit_number, 4) AS INTEGER)) AS max_visit
+    FROM visits
+    WHERE visit_number LIKE 'VN-%'
+  `;
+
+  return new Promise((resolve, reject) => {
+    database.get(sql, (err, row) => {
+      if (err) return reject(err);
+      const nextNumber = row && row.max_visit ? Number(row.max_visit) + 1 : 1;
+      const padded = String(nextNumber).padStart(4, '0');
+      resolve(`VN-${padded}`);
+    });
+  });
+}
+
+function getNextWalkInToken(visitDate) {
+  const database = getDb();
+  const sql = `
+    SELECT MAX(token_number) as max_token
+    FROM visits
+    WHERE is_walk_in = 1 AND date(visit_date) = date(?)
+  `;
+  return new Promise((resolve, reject) => {
+    database.get(sql, [visitDate], (err, row) => {
+      if (err) return reject(err);
+      const nextToken = row && row.max_token ? row.max_token + 1 : 1;
+      resolve(nextToken);
+    });
+  });
+}
+
+async function insertVisit(visit) {
+  const database = getDb();
+  const visitNumber = await getNextVisitNumber();
+  
+  let tokenNumber = visit.token_number ? parseInt(visit.token_number) : null;
+  if (!tokenNumber && visit.is_walk_in === 1) {
+    tokenNumber = await getNextWalkInToken(visit.visit_date);
+  }
+
   const sql = `
     INSERT INTO visits (
       patient_id, doctor_id, visit_date, chief_complaint, diagnosis,
-      treatment_plan, notes
-    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      treatment_plan, notes, visit_number, appointment_id, token_number, is_walk_in
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `;
 
   const values = [
@@ -645,13 +686,17 @@ function insertVisit(visit) {
     visit.chief_complaint || null,
     visit.diagnosis || null,
     visit.treatment_plan || null,
-    visit.notes || null
+    visit.notes || null,
+    visitNumber,
+    visit.appointment_id || null,
+    tokenNumber,
+    visit.is_walk_in || 0
   ];
 
   return new Promise((resolve, reject) => {
     database.run(sql, values, function onRun(err) {
       if (err) return reject(err);
-      resolve({ id: this.lastID });
+      resolve({ id: this.lastID, visit_number: visitNumber, token_number: tokenNumber });
     });
   });
 }
@@ -660,7 +705,8 @@ function listVisits() {
   const database = getDb();
   const sql = `
     SELECT v.id, v.visit_date, v.chief_complaint, v.diagnosis,
-           v.treatment_plan, v.notes, v.created_at,
+           v.treatment_plan, v.notes, v.created_at, v.visit_number,
+           v.token_number, v.is_walk_in, v.appointment_id,
            p.id AS patient_id, p.patient_code, p.first_name, p.last_name,
            d.doctor_code, d.first_name AS doctor_first_name, d.last_name AS doctor_last_name
     FROM visits v

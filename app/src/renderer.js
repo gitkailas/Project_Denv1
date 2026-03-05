@@ -1054,6 +1054,7 @@ async function checkPatientAppointment(patientId) {
     if (appointment.doctor_id) {
       visitDoctorSelect.value = String(appointment.doctor_id);
     }
+    visitDoctorSelect.disabled = true;
     visitPhoneSearchStatus.textContent = 'Appointment found! Token and doctor auto-populated.';
   } else {
     appointmentInfoDiv.classList.add('hidden');
@@ -1061,6 +1062,7 @@ async function checkPatientAppointment(patientId) {
     visitIsWalkInInput.value = '1';
     visitTokenNumberInput.value = '';
     visitTokenNumberInput.placeholder = 'Auto (Walk-in)';
+    visitDoctorSelect.disabled = false;
     visitPhoneSearchStatus.textContent = 'No appointment found. This will be a walk-in visit.';
   }
 }
@@ -1210,6 +1212,7 @@ visitForm.addEventListener('submit', async (e) => {
   
   data.appointment_id = data.appointment_id ? Number(data.appointment_id) : null;
   data.is_walk_in = data.is_walk_in === '1' ? 1 : 0;
+  data.token_number = visitTokenNumberInput.value;
   
   const result = await window.api.addVisit(data);
 
@@ -1220,6 +1223,7 @@ visitForm.addEventListener('submit', async (e) => {
     visitTokenNumberInput.placeholder = 'Auto-generated';
     visitAppointmentIdInput.value = '';
     visitIsWalkInInput.value = '0';
+    visitDoctorSelect.disabled = false;
     const message = result.visit_number 
       ? `Visit created! Visit ID: ${result.visit_number}, Token: ${String(result.token_number || '').padStart(3, '0')}`
       : 'Visit created successfully!';
