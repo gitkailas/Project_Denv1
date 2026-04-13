@@ -37,6 +37,10 @@
           <span class="nav-icon">&#128196;</span>
           <span>Prescriptions</span>
         </a>
+        <a href="#summary" data-section="summary" class="nav-item">
+          <span class="nav-icon">&#128220;</span>
+          <span>Summary</span>
+        </a>
         <a href="#reports" data-section="reports" class="nav-item">
           <span class="nav-icon">&#128202;</span>
           <span>Reports</span>
@@ -648,6 +652,7 @@
                   <option value="reports">Reports</option>
                   <option value="billing">Billing</option>
                   <option value="prescriptions">Prescriptions</option>
+                  <option value="summary">Summary</option>
                   <option value="admin">Admin</option>
                 </select>
               </label>
@@ -1075,6 +1080,20 @@
             </div>
             <button type="submit">Save Item</button>
             <span id="prescriptionItemStatus"></span>
+          </form>
+        </section>
+
+        <section class="card" id="summary" data-section="summary">
+          <h2>Generate Visit Summary</h2>
+          <form id="summaryForm">
+            <div class="grid">
+              <label class="full">
+                Select Visit
+                <select name="visit_id" id="summaryVisit" required></select>
+              </label>
+            </div>
+            <button type="submit">Generate PDF</button>
+            <span id="summaryStatus"></span>
           </form>
         </section>
 

@@ -763,6 +763,27 @@ function listVisitsBasic() {
   });
 }
 
+function getVisitsByPatientId(patientId) {
+  const database = getDb();
+  const sql = `
+    SELECT v.id, v.visit_date,
+           p.patient_code, p.first_name, p.last_name,
+           d.doctor_code, d.first_name AS doctor_first_name, d.last_name AS doctor_last_name
+    FROM visits v
+    JOIN patients p ON p.id = v.patient_id
+    LEFT JOIN doctors d ON d.id = v.doctor_id
+    WHERE v.patient_id = ?
+    ORDER BY v.visit_date DESC, v.created_at DESC
+  `;
+
+  return new Promise((resolve, reject) => {
+    database.all(sql, [patientId], (err, rows) => {
+      if (err) return reject(err);
+      resolve(rows || []);
+    });
+  });
+}
+
 function getPatientTodayAppointment(patientId, date) {
   const database = getDb();
   const sql = `
@@ -1300,6 +1321,41 @@ function listPrescriptionItems() {
   });
 }
 
+function getVisitDetailsForSummary(visitId) {
+  const database = getDb();
+  const sql = `
+    SELECT v.id, v.visit_date, v.chief_complaint, v.diagnosis, v.treatment_plan, v.notes,
+           p.patient_code, p.first_name, p.last_name, p.gender, p.date_of_birth,
+           d.first_name AS doctor_first_name, d.last_name AS doctor_last_name
+    FROM visits v
+    JOIN patients p ON p.id = v.patient_id
+    LEFT JOIN doctors d ON d.id = v.doctor_id
+    WHERE v.id = ?
+  `;
+  return new Promise((resolve, reject) => {
+    database.get(sql, [visitId], (err, row) => {
+      if (err) return reject(err);
+      resolve(row || null);
+    });
+  });
+}
+
+function getTreatmentsByVisitId(visitId) {
+  const database = getDb();
+  const sql = `
+    SELECT procedure_name, tooth, cost, notes
+    FROM treatments
+    WHERE visit_id = ?
+    ORDER BY id ASC
+  `;
+  return new Promise((resolve, reject) => {
+    database.all(sql, [visitId], (err, rows) => {
+      if (err) return reject(err);
+      resolve(rows || []);
+    });
+  });
+}
+
 module.exports = {
   initDb,
   insertPatient,
@@ -1326,6 +1382,7 @@ module.exports = {
   insertVisit,
   listVisits,
   listVisitsBasic,
+  getVisitsByPatientId,
   getPatientTodayAppointment,
   insertTreatment,
   listTreatments,
@@ -1349,5 +1406,7 @@ module.exports = {
   getPrescriptionById,
   insertPrescriptionItem,
   listPrescriptionItems,
-  listPrescriptionItemsByPrescriptionId
+  listPrescriptionItemsByPrescriptionId,
+  getVisitDetailsForSummary,
+  getTreatmentsByVisitId
 };

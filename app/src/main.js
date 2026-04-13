@@ -33,6 +33,7 @@ const {
   insertVisit,
   listVisits,
   listVisitsBasic,
+  getVisitsByPatientId,
   getPatientTodayAppointment,
   insertTreatment,
   listTreatments,
@@ -59,7 +60,9 @@ const {
   getPrescriptionById,
   insertPrescriptionItem,
   listPrescriptionItems,
-  listPrescriptionItemsByPrescriptionId
+  listPrescriptionItemsByPrescriptionId,
+  getVisitDetailsForSummary,
+  getTreatmentsByVisitId
 } = require('./db');
 
 let mainWindow;
@@ -390,6 +393,11 @@ ipcMain.handle('visits:list', async (_event, payload) => {
 ipcMain.handle('visits:list-basic', async (_event, payload) => {
   ensurePrivilege(payload && payload.actor, 'visits');
   return listVisitsBasic();
+});
+
+ipcMain.handle('visits:by-patient', async (_event, patientId, payload) => {
+  ensurePrivilege(payload && payload.actor, 'visits');
+  return getVisitsByPatientId(patientId);
 });
 
 ipcMain.handle('visits:add', async (_event, payload) => {
@@ -948,4 +956,102 @@ ipcMain.handle('whatsapp:debug', async () => {
     templateName,
     templateLang
   };
+});
+
+function calculateAge(dateOfBirth) {
+  if (!dateOfBirth) return '';
+  const dob = new Date(dateOfBirth);
+  const today = new Date();
+  let age = today.getFullYear() - dob.getFullYear();
+  const monthDiff = today.getMonth() - dob.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+    age--;
+  }
+  return age >= 0 ? age : '';
+}
+
+function renderVisitSummaryHtml(visit, treatments) {
+  const logoPath = path.join(__dirname, '..', 'assets', 'LOGO.jpeg');
+  const logoSrc = fs.existsSync(logoPath)
+    ? `data:image/jpeg;base64,${fs.readFileSync(logoPath).toString('base64')}`
+    : '';
+  
+  const patientName = `${visit.first_name || ''} ${visit.last_name || ''}`.trim();
+  const doctorName = visit.doctor_first_name && visit.doctor_last_name
+    ? `Dr. ${visit.doctor_first_name} ${visit.doctor_last_name}`.trim()
+    : 'N/A';
+  const patientAge = calculateAge(visit.date_of_birth);
+  const patientSex = visit.gender || 'N/A';
+  
+  const treatmentsRows = treatments.map((t) => `
+    <tr>
+      <td>${t.procedure_name || ''}</td>
+      <td>${t.tooth || '-'}</td>
+      <td>${t.cost || ''}</td>
+      <td>${t.notes || ''}</td>
+    </tr>
+  `).join('');
+  
+  return `
+    <html>
+      <head>
+        <meta charset="UTF-8" />
+        <style>
+          body { font-family: Arial, sans-serif; padding: 24px; }
+          h1 { margin: 0 0 8px; text-transform: uppercase; }
+          h2 { margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+          table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+          th, td { border: 1px solid #ddd; padding: 8px; font-size: 12px; text-align: left; }
+          .meta { margin: 8px 0 16px; font-size: 12px; }
+          .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+          .brand img { height: 50px; }
+          .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+          .info-item { font-size: 12px; }
+          .info-item strong { display: block; color: #666; font-size: 10px; }
+        </style>
+      </head>
+      <body>
+        <div class="brand">
+          ${logoSrc ? `<img src="${logoSrc}" alt="Logo" />` : ''}
+          <h1>Summary</h1>
+        </div>
+        <div class="info-grid">
+          <div class="info-item"><strong>Date</strong>${visit.visit_date || ''}</div>
+          <div class="info-item"><strong>Patient Name</strong>${patientName}</div>
+          <div class="info-item"><strong>Patient Age</strong>${patientAge}</div>
+          <div class="info-item"><strong>Patient Sex</strong>${patientSex}</div>
+          <div class="info-item"><strong>Doctor Name</strong>${doctorName}</div>
+        </div>
+        <h2>Treatment Procedure</h2>
+        <table>
+          <thead><tr><th>Procedure</th><th>Tooth</th><th>Cost</th><th>Notes</th></tr></thead>
+          <tbody>${treatmentsRows || '<tr><td colspan="4">No treatments recorded</td></tr>'}</tbody>
+        </table>
+        ${visit.diagnosis ? `<div class="meta"><strong>Diagnosis:</strong> ${visit.diagnosis}</div>` : ''}
+        ${visit.treatment_plan ? `<div class="meta"><strong>Treatment Plan:</strong> ${visit.treatment_plan}</div>` : ''}
+        ${visit.chief_complaint ? `<div class="meta"><strong>Chief Complaint:</strong> ${visit.chief_complaint}</div>` : ''}
+      </body>
+    </html>
+  `;
+}
+
+ipcMain.handle('summary:pdf', async (_event, visitId, payload) => {
+  try {
+    ensurePrivilege(payload && payload.actor, 'visits');
+    
+    const visit = await getVisitDetailsForSummary(visitId);
+    if (!visit) return { ok: false, error: 'Visit not found' };
+    
+    const treatments = await getTreatmentsByVisitId(visitId);
+    const html = renderVisitSummaryHtml(visit, treatments);
+    
+    return printOrSavePdf(html, {
+      mode: 'pdf',
+      title: 'Save Visit Summary PDF',
+      defaultPath: `Summary_${visit.patient_code}_${visit.visit_date}.pdf`
+    });
+  } catch (err) {
+    dialog.showErrorBox('Generate Summary Failed', err.message);
+    return { ok: false, error: err.message };
+  }
 });

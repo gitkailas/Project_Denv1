@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('api', {
   deletePatient: (id, payload) => ipcRenderer.invoke('patients:delete', id, payload),
   listVisits: (payload) => ipcRenderer.invoke('visits:list', payload),
   listVisitsBasic: (payload) => ipcRenderer.invoke('visits:list-basic', payload),
+  getVisitsByPatientId: (patientId, payload) => ipcRenderer.invoke('visits:by-patient', patientId, payload),
   addVisit: (payload) => ipcRenderer.invoke('visits:add', payload),
   getPatientTodayAppointment: (patientId, date, payload) => 
     ipcRenderer.invoke('visits:get-patient-appointment', patientId, date, payload),
@@ -60,5 +61,6 @@ contextBridge.exposeInMainWorld('api', {
   getClinicSettings: (payload) => ipcRenderer.invoke('clinic:get', payload),
   updateClinicSettings: (payload) => ipcRenderer.invoke('clinic:update', payload)
   ,
-  sendAppointmentReminder: (payload) => ipcRenderer.invoke('whatsapp:appointment-reminder', payload)
+  sendAppointmentReminder: (payload) => ipcRenderer.invoke('whatsapp:appointment-reminder', payload),
+  generateVisitSummaryPdf: (visitId, payload) => ipcRenderer.invoke('summary:pdf', visitId, payload)
 });

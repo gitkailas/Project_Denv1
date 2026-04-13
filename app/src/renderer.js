@@ -105,6 +105,9 @@ const statAppointments = document.getElementById('statAppointments');
 const statInvoices = document.getElementById('statInvoices');
 const statPrescriptions = document.getElementById('statPrescriptions');
 const statDoctors = document.getElementById('statDoctors');
+const summaryForm = document.getElementById('summaryForm');
+const summaryStatus = document.getElementById('summaryStatus');
+const summaryVisitSelect = document.getElementById('summaryVisit');
 let currentUser = null;
 let isPatientFormEditing = false;
 let pendingNavigation = null;
@@ -368,11 +371,13 @@ async function loadVisitOptions() {
   const rows = await window.api.listVisitsBasic({ actor: currentUser || null });
   treatmentVisitSelect.innerHTML = '';
   prescriptionVisitSelect.innerHTML = '';
+  summaryVisitSelect.innerHTML = '';
   const placeholder = document.createElement('option');
   placeholder.value = '';
   placeholder.textContent = 'Select visit';
   treatmentVisitSelect.appendChild(placeholder);
   prescriptionVisitSelect.appendChild(placeholder.cloneNode(true));
+  summaryVisitSelect.appendChild(placeholder.cloneNode(true));
 
   rows.forEach((row) => {
     const option = document.createElement('option');
@@ -381,6 +386,8 @@ async function loadVisitOptions() {
     treatmentVisitSelect.appendChild(option);
     const option2 = option.cloneNode(true);
     prescriptionVisitSelect.appendChild(option2);
+    const option3 = option.cloneNode(true);
+    summaryVisitSelect.appendChild(option3);
   });
 }
 
@@ -1267,6 +1274,9 @@ treatmentForm.addEventListener('submit', async (e) => {
   treatmentStatusEl.textContent = 'Saving...';
 
   const data = Object.fromEntries(new FormData(treatmentForm).entries());
+  data.actor = currentUser || null;
+  data.actor_id = currentUser ? currentUser.id : null;
+  data.actor_username = currentUser ? currentUser.username : null;
   const result = await window.api.addTreatment(data);
 
   if (result.ok) {
@@ -1276,6 +1286,28 @@ treatmentForm.addEventListener('submit', async (e) => {
   } else {
     treatmentStatusEl.textContent = 'Failed to save.';
   }
+});
+
+prescriptionPatientSelect.addEventListener('change', async () => {
+  const patientId = prescriptionPatientSelect.value;
+  prescriptionVisitSelect.innerHTML = '';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Select visit';
+  prescriptionVisitSelect.appendChild(placeholder);
+
+  if (!patientId) {
+    await loadVisitOptions();
+    return;
+  }
+
+  const rows = await window.api.getVisitsByPatientId(Number(patientId), { actor: currentUser || null });
+  rows.forEach((row) => {
+    const option = document.createElement('option');
+    option.value = row.id;
+    option.textContent = `${row.visit_date} - ${row.patient_code} ${row.first_name} ${row.last_name}`;
+    prescriptionVisitSelect.appendChild(option);
+  });
 });
 
 appointmentForm.addEventListener('submit', async (e) => {
@@ -1397,6 +1429,20 @@ prescriptionItemForm.addEventListener('submit', async (e) => {
     prescriptionItemStatusEl.textContent = 'Failed to save.';
   }
 });
+
+if (summaryForm) {
+  summaryForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const visitId = Number(summaryVisitSelect.value);
+    if (!visitId) {
+      summaryStatus.textContent = 'Please select a visit.';
+      return;
+    }
+    summaryStatus.textContent = 'Generating PDF...';
+    const result = await window.api.generateVisitSummaryPdf(visitId, { actor: currentUser || null });
+    summaryStatus.textContent = result.ok ? 'PDF saved.' : (result.error || 'Failed to generate PDF.');
+  });
+}
 
 showLogin();
 
