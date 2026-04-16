@@ -311,6 +311,9 @@ function ensureVisitColumns(database) {
       if (!visitCols.includes('is_walk_in')) {
         tasks.push(runSql(database, 'ALTER TABLE visits ADD COLUMN is_walk_in INTEGER DEFAULT 0'));
       }
+      if (!visitCols.includes('case_id')) {
+        tasks.push(runSql(database, 'ALTER TABLE visits ADD COLUMN case_id TEXT'));
+      }
       Promise.all(tasks).then(resolve).catch(reject);
     });
   });
@@ -692,15 +695,21 @@ async function insertVisit(visit) {
     tokenNumber = await getNextWalkInToken(visit.visit_date);
   }
 
+  let caseId = visit.case_id;
+  if (!caseId) {
+    caseId = await getNextCaseId(visit.patient_id);
+  }
+
   const sql = `
     INSERT INTO visits (
-      patient_id, doctor_id, visit_date, chief_complaint, diagnosis,
+      patient_id, case_id, doctor_id, visit_date, chief_complaint, diagnosis,
       treatment_plan, notes, visit_number, appointment_id, token_number, is_walk_in
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `;
 
   const values = [
     visit.patient_id,
+    caseId,
     visit.doctor_id || null,
     visit.visit_date,
     visit.chief_complaint || null,
@@ -716,7 +725,24 @@ async function insertVisit(visit) {
   return new Promise((resolve, reject) => {
     database.run(sql, values, function onRun(err) {
       if (err) return reject(err);
-      resolve({ id: this.lastID, visit_number: visitNumber, token_number: tokenNumber });
+      resolve({ id: this.lastID, visit_number: visitNumber, token_number: tokenNumber, case_id: caseId });
+    });
+  });
+}
+
+function getNextCaseId(patientId) {
+  const database = getDb();
+  const sql = `
+    SELECT MAX(CAST(SUBSTR(case_id, 5) AS INTEGER)) AS max_case
+    FROM visits
+    WHERE patient_id = ? AND case_id LIKE 'CS-%'
+  `;
+  return new Promise((resolve, reject) => {
+    database.get(sql, [patientId], (err, row) => {
+      if (err) return reject(err);
+      const nextNumber = row && row.max_case ? Number(row.max_case) + 1 : 1;
+      const padded = String(nextNumber).padStart(4, '0');
+      resolve(`CS-${padded}`);
     });
   });
 }
@@ -724,7 +750,7 @@ async function insertVisit(visit) {
 function listVisits() {
   const database = getDb();
   const sql = `
-    SELECT v.id, v.visit_date, v.chief_complaint, v.diagnosis,
+    SELECT v.id, v.visit_date, v.chief_complaint, v.diagnosis, v.case_id,
            v.treatment_plan, v.notes, v.created_at, v.visit_number,
            v.token_number, v.is_walk_in, v.appointment_id,
            p.id AS patient_id, p.patient_code, p.first_name, p.last_name,
@@ -746,7 +772,7 @@ function listVisits() {
 function listVisitsBasic() {
   const database = getDb();
   const sql = `
-    SELECT v.id, v.visit_date,
+    SELECT v.id, v.visit_date, v.case_id,
            p.patient_code, p.first_name, p.last_name,
            d.doctor_code, d.first_name AS doctor_first_name, d.last_name AS doctor_last_name
     FROM visits v
@@ -763,10 +789,52 @@ function listVisitsBasic() {
   });
 }
 
+function getVisitsByCaseId(caseId) {
+  const database = getDb();
+  const sql = `
+    SELECT v.id, v.visit_date, v.chief_complaint, v.diagnosis, v.case_id,
+           v.treatment_plan, v.notes, v.created_at, v.visit_number,
+           v.token_number, v.is_walk_in,
+           p.id AS patient_id, p.patient_code, p.first_name, p.last_name, p.phone, p.date_of_birth, p.gender,
+           d.doctor_code, d.first_name AS doctor_first_name, d.last_name AS doctor_last_name
+    FROM visits v
+    JOIN patients p ON p.id = v.patient_id
+    LEFT JOIN doctors d ON d.id = v.doctor_id
+    WHERE v.case_id = ?
+    ORDER BY v.visit_date ASC, v.created_at ASC
+  `;
+  return new Promise((resolve, reject) => {
+    database.all(sql, [caseId], (err, rows) => {
+      if (err) return reject(err);
+      resolve(rows || []);
+    });
+  });
+}
+
+function getTreatmentsByCaseId(caseId) {
+  const database = getDb();
+  const sql = `
+    SELECT t.id, t.procedure_name, t.tooth, t.cost, t.notes, t.created_at,
+           v.visit_date, v.visit_number, v.case_id,
+           p.patient_code, p.first_name, p.last_name
+    FROM treatments t
+    JOIN visits v ON v.id = t.visit_id
+    JOIN patients p ON p.id = v.patient_id
+    WHERE v.case_id = ?
+    ORDER BY v.visit_date ASC, t.id ASC
+  `;
+  return new Promise((resolve, reject) => {
+    database.all(sql, [caseId], (err, rows) => {
+      if (err) return reject(err);
+      resolve(rows || []);
+    });
+  });
+}
+
 function getVisitsByPatientId(patientId) {
   const database = getDb();
   const sql = `
-    SELECT v.id, v.visit_date,
+    SELECT v.id, v.visit_date, v.case_id,
            p.patient_code, p.first_name, p.last_name,
            d.doctor_code, d.first_name AS doctor_first_name, d.last_name AS doctor_last_name
     FROM visits v
@@ -1324,7 +1392,7 @@ function listPrescriptionItems() {
 function getVisitDetailsForSummary(visitId) {
   const database = getDb();
   const sql = `
-    SELECT v.id, v.visit_date, v.chief_complaint, v.diagnosis, v.treatment_plan, v.notes,
+    SELECT v.id, v.visit_date, v.chief_complaint, v.diagnosis, v.treatment_plan, v.notes, v.case_id,
            p.patient_code, p.first_name, p.last_name, p.gender, p.date_of_birth,
            d.first_name AS doctor_first_name, d.last_name AS doctor_last_name
     FROM visits v
@@ -1383,6 +1451,8 @@ module.exports = {
   listVisits,
   listVisitsBasic,
   getVisitsByPatientId,
+  getVisitsByCaseId,
+  getTreatmentsByCaseId,
   getPatientTodayAppointment,
   insertTreatment,
   listTreatments,

@@ -12,7 +12,7 @@
       <div class="sidebar-header">
         <img src="../assets/LOGO.jpeg" alt="Logo" class="sidebar-logo" />
       </div>
-      <nav class="sidebar-nav">
+<nav class="sidebar-nav">
         <a href="#home" data-section="home" class="nav-item active">
           <span class="nav-icon">&#8962;</span>
           <span>Home</span>
@@ -52,6 +52,10 @@
         <a href="#doctors" data-section="doctors" class="nav-item">
           <span class="nav-icon">&#129658;</span>
           <span>Doctors</span>
+        </a>
+        <a href="#admin" data-section="admin" class="nav-item admin-only hidden">
+          <span class="nav-icon">&#9881;</span>
+          <span>Administration</span>
         </a>
       </nav>
       <div class="sidebar-footer">
@@ -237,7 +241,7 @@
           </form>
         </section>
 
-        <section class="card" id="visits" data-section="visits">
+<section class="card" id="visits" data-section="visits">
           <h2>Add Visit</h2>
           <form id="visitForm">
             <div class="grid">
@@ -272,6 +276,16 @@
               <label class="full">
                 Doctor
                 <select name="doctor_id" id="visitDoctor"></select>
+              </label>
+              <label class="full">
+                Case
+                <div class="inline">
+                  <select name="case_id" id="visitCase">
+                    <option value="">New Case</option>
+                  </select>
+                  <button type="button" id="newCaseBtn" class="small">Refresh Cases</button>
+                </div>
+                <small class="muted">Select existing case or a new case will be created</small>
               </label>
               <label class="full">
                 Chief Complaint
@@ -409,12 +423,13 @@
           </form>
         </section>
 
-        <section class="card" id="visits-list" data-section="visits">
+<section class="card" id="visits-list" data-section="visits">
           <h2>Recent Visits</h2>
           <table>
             <thead>
               <tr>
                 <th>Visit ID</th>
+                <th>Case ID</th>
                 <th>Date</th>
                 <th>Token</th>
                 <th>Patient</th>
@@ -677,6 +692,54 @@
             <tbody id="usersTable"></tbody>
           </table>
         </section>
+
+        <div id="editUserModal" class="modal hidden">
+          <div class="modal-content">
+            <span class="modal-close" id="closeEditUserModal">&times;</span>
+            <h2>Edit User</h2>
+            <form id="editUserForm">
+              <input type="hidden" name="id" id="editUserId" />
+              <div class="grid">
+                <label>
+                  Username
+                  <input name="username" id="editUsername" readonly />
+                </label>
+                <label>
+                  Role
+                  <select name="role" id="editUserRole">
+                    <option value="staff">Staff</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </label>
+                <label>
+                  Active
+                  <select name="active" id="editUserActive">
+                    <option value="1">Yes</option>
+                    <option value="0">No</option>
+                  </select>
+                </label>
+                <label class="full">
+                  Privileges
+                  <select name="privileges" id="editUserPrivileges" multiple>
+                    <option value="patients">Patients</option>
+                    <option value="visits">Visits</option>
+                    <option value="treatments">Treatments</option>
+                    <option value="appointments">Appointments</option>
+                    <option value="doctors">Doctors</option>
+                    <option value="reports">Reports</option>
+                    <option value="billing">Billing</option>
+                    <option value="prescriptions">Prescriptions</option>
+                    <option value="summary">Summary</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                  <small class="muted">Hold Ctrl/Cmd to select multiple</small>
+                </label>
+              </div>
+              <button type="submit">Save Changes</button>
+              <span id="editUserStatus"></span>
+            </form>
+          </div>
+        </div>
 
         <section class="card admin-only hidden" id="admin-clinic" data-section="admin">
           <h2>Clinic Settings</h2>
@@ -1088,8 +1151,29 @@
           <form id="summaryForm">
             <div class="grid">
               <label class="full">
+                Patient
+                <select name="patient_id" id="summaryPatient" required>
+                  <option value="">Select patient</option>
+                </select>
+              </label>
+              <label class="full">
+                Generate Summary By
+                <select id="summaryType">
+                  <option value="case">Case</option>
+                  <option value="visit">Visit</option>
+                </select>
+              </label>
+              <label class="full" id="caseSelectLabel">
+                Select Case
+                <select name="case_id" id="summaryCase" required disabled>
+                  <option value="">Select patient first</option>
+                </select>
+              </label>
+              <label class="full hidden" id="visitSelectLabel">
                 Select Visit
-                <select name="visit_id" id="summaryVisit" required></select>
+                <select name="visit_id" id="summaryVisit" disabled>
+                  <option value="">Select patient first</option>
+                </select>
               </label>
             </div>
             <button type="submit">Generate PDF</button>

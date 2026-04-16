@@ -62,5 +62,7 @@ contextBridge.exposeInMainWorld('api', {
   updateClinicSettings: (payload) => ipcRenderer.invoke('clinic:update', payload)
   ,
   sendAppointmentReminder: (payload) => ipcRenderer.invoke('whatsapp:appointment-reminder', payload),
-  generateVisitSummaryPdf: (visitId, payload) => ipcRenderer.invoke('summary:pdf', visitId, payload)
+  generateVisitSummaryPdf: (visitId, payload) => ipcRenderer.invoke('summary:pdf', visitId, payload),
+  generateCaseSummaryPdf: (caseId, payload) => ipcRenderer.invoke('summary:pdf-by-case', caseId, payload),
+  getVisitsByPatient: (patientId, payload) => ipcRenderer.invoke('visits:by-patient', patientId, payload)
 });

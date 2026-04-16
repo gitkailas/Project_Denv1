@@ -39,6 +39,7 @@ CREATE INDEX IF NOT EXISTS idx_patients_name
 CREATE TABLE IF NOT EXISTS visits (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   patient_id INTEGER NOT NULL,
+  case_id TEXT,
   doctor_id INTEGER,
   visit_date TEXT NOT NULL,
   chief_complaint TEXT,

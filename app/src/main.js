@@ -34,6 +34,8 @@ const {
   listVisits,
   listVisitsBasic,
   getVisitsByPatientId,
+  getVisitsByCaseId,
+  getTreatmentsByCaseId,
   getPatientTodayAppointment,
   insertTreatment,
   listTreatments,
@@ -400,6 +402,11 @@ ipcMain.handle('visits:by-patient', async (_event, patientId, payload) => {
   return getVisitsByPatientId(patientId);
 });
 
+ipcMain.handle('visits:by-case', async (_event, caseId, payload) => {
+  ensurePrivilege(payload && payload.actor, 'visits');
+  return getVisitsByCaseId(caseId);
+});
+
 ipcMain.handle('visits:add', async (_event, payload) => {
   try {
     logToFile('visits:add called with payload: ' + JSON.stringify(payload));
@@ -415,8 +422,8 @@ ipcMain.handle('visits:add', async (_event, payload) => {
     });
     logToFile('Audit log added');
 
-    logToFile('Visit created successfully, returning result');
-    return { ok: true, id: result.id, visit_number: result.visit_number, token_number: result.token_number };
+logToFile('Visit created successfully, returning result');
+    return { ok: true, id: result.id, visit_number: result.visit_number, token_number: result.token_number, case_id: result.case_id };
   } catch (err) {
     logToFile('visits:add error: ' + err.message);
     dialog.showErrorBox('Add Visit Failed', err.message);
@@ -970,6 +977,86 @@ function calculateAge(dateOfBirth) {
   return age >= 0 ? age : '';
 }
 
+function renderCaseSummaryHtml(visits, treatments) {
+  const logoPath = path.join(__dirname, '..', 'assets', 'LOGO.jpeg');
+  const logoSrc = fs.existsSync(logoPath)
+    ? `data:image/jpeg;base64,${fs.readFileSync(logoPath).toString('base64')}`
+    : '';
+  
+  if (!visits || visits.length === 0) {
+    return '<html><body>No visits found</body></html>';
+  }
+
+  const firstVisit = visits[0];
+  const caseId = firstVisit.case_id || 'N/A';
+  const patientName = `${firstVisit.first_name || ''} ${firstVisit.last_name || ''}`.trim();
+  const patientCode = firstVisit.patient_code || '';
+  const patientAge = calculateAge(firstVisit.date_of_birth);
+  const patientSex = firstVisit.gender || 'N/A';
+  const patientPhone = firstVisit.phone || '';
+
+  const doctorName = firstVisit.doctor_first_name && firstVisit.doctor_last_name
+    ? `Dr. ${firstVisit.doctor_first_name} ${firstVisit.doctor_last_name}`.trim()
+    : 'N/A';
+
+  const treatmentsRows = treatments.map((t) => `
+    <tr>
+      <td>${t.visit_date || ''}</td>
+      <td>${t.procedure_name || ''}</td>
+      <td>${t.tooth || '-'}</td>
+      <td>${t.cost || ''}</td>
+      <td>${t.notes || ''}</td>
+    </tr>
+  `).join('');
+
+  const totalCost = treatments.reduce((sum, t) => sum + (parseFloat(t.cost) || 0), 0);
+
+  return `
+    <html>
+      <head>
+        <meta charset="UTF-8" />
+        <style>
+          body { font-family: Arial, sans-serif; padding: 30px; }
+          h1 { margin: 0; text-transform: uppercase; font-size: 18px; }
+          h2 { margin: 20px 0 10px; border-bottom: 1px solid #ccc; padding-bottom: 4px; font-size: 14px; }
+          table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+          th, td { border: 1px solid #ddd; padding: 8px; font-size: 11px; text-align: left; }
+          th { background-color: #f5f5f5; }
+          .header { text-align: center; margin-bottom: 20px; }
+          .header img { height: 60px; margin-bottom: 10px; }
+          .header h1 { margin-bottom: 5px; }
+          .case-id { display: inline-block; background: #f0f0f0; padding: 5px 15px; border-radius: 4px; font-weight: bold; margin-bottom: 15px; }
+          .patient-info { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 15px; font-size: 11px; }
+          .patient-info div { padding: 5px; background: #fafafa; }
+          .patient-info strong { display: block; color: #666; font-size: 9px; }
+          .treatments-title { background: #e3f2fd; padding: 8px; font-weight: bold; margin-top: 20px; }
+          .total { text-align: right; font-weight: bold; padding: 10px; background: #f5f5f5; margin-top: 10px; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          ${logoSrc ? `<img src="${logoSrc}" alt="Logo" />` : ''}
+          <h1>Visit Summary</h1>
+          <div class="case-id">Case ID: ${caseId}</div>
+        </div>
+        <div class="patient-info">
+          <div><strong>Patient Name</strong>${patientName}</div>
+          <div><strong>Patient Code</strong>${patientCode}</div>
+          <div><strong>Phone</strong>${patientPhone}</div>
+          <div><strong>Age / Sex</strong>${patientAge} / ${patientSex}</div>
+          <div><strong>Doctor</strong>${doctorName}</div>
+        </div>
+        <div class="treatments-title">Treatment Procedures</div>
+        <table>
+          <thead><tr><th>Date</th><th>Procedure</th><th>Tooth</th><th>Cost</th><th>Notes</th></tr></thead>
+          <tbody>${treatmentsRows || '<tr><td colspan="5">No treatments recorded</td></tr>'}</tbody>
+        </table>
+        ${treatments.length > 0 ? `<div class="total">Total Cost: ${totalCost.toFixed(2)}</div>` : ''}
+      </body>
+    </html>
+  `;
+}
+
 function renderVisitSummaryHtml(visit, treatments) {
   const logoPath = path.join(__dirname, '..', 'assets', 'LOGO.jpeg');
   const logoSrc = fs.existsSync(logoPath)
@@ -982,6 +1069,7 @@ function renderVisitSummaryHtml(visit, treatments) {
     : 'N/A';
   const patientAge = calculateAge(visit.date_of_birth);
   const patientSex = visit.gender || 'N/A';
+  const caseId = visit.case_id || 'N/A';
   
   const treatmentsRows = treatments.map((t) => `
     <tr>
@@ -991,45 +1079,55 @@ function renderVisitSummaryHtml(visit, treatments) {
       <td>${t.notes || ''}</td>
     </tr>
   `).join('');
+
+  const totalCost = treatments.reduce((sum, t) => sum + (parseFloat(t.cost) || 0), 0);
   
   return `
     <html>
       <head>
         <meta charset="UTF-8" />
         <style>
-          body { font-family: Arial, sans-serif; padding: 24px; }
-          h1 { margin: 0 0 8px; text-transform: uppercase; }
-          h2 { margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
-          table { width: 100%; border-collapse: collapse; margin: 12px 0; }
-          th, td { border: 1px solid #ddd; padding: 8px; font-size: 12px; text-align: left; }
-          .meta { margin: 8px 0 16px; font-size: 12px; }
-          .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-          .brand img { height: 50px; }
-          .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
-          .info-item { font-size: 12px; }
-          .info-item strong { display: block; color: #666; font-size: 10px; }
+          body { font-family: Arial, sans-serif; padding: 30px; }
+          h1 { margin: 0; text-transform: uppercase; font-size: 18px; }
+          h2 { margin: 20px 0 10px; border-bottom: 1px solid #ccc; padding-bottom: 4px; font-size: 14px; }
+          table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+          th, td { border: 1px solid #ddd; padding: 8px; font-size: 11px; text-align: left; }
+          th { background-color: #f5f5f5; }
+          .header { text-align: center; margin-bottom: 20px; }
+          .header img { height: 60px; margin-bottom: 10px; }
+          .header h1 { margin-bottom: 5px; }
+          .case-id { display: inline-block; background: #f0f0f0; padding: 5px 15px; border-radius: 4px; font-weight: bold; margin-bottom: 15px; }
+          .patient-info { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 15px; font-size: 11px; }
+          .patient-info div { padding: 5px; background: #fafafa; }
+          .patient-info strong { display: block; color: #666; font-size: 9px; }
+          .treatments-title { background: #e3f2fd; padding: 8px; font-weight: bold; margin-top: 20px; }
+          .total { text-align: right; font-weight: bold; padding: 10px; background: #f5f5f5; margin-top: 10px; }
+          .meta { margin: 8px 0; font-size: 11px; }
+          .meta strong { color: #666; }
         </style>
       </head>
       <body>
-        <div class="brand">
+        <div class="header">
           ${logoSrc ? `<img src="${logoSrc}" alt="Logo" />` : ''}
-          <h1>Summary</h1>
+          <h1>Visit Summary</h1>
+          <div class="case-id">Case ID: ${caseId}</div>
         </div>
-        <div class="info-grid">
-          <div class="info-item"><strong>Date</strong>${visit.visit_date || ''}</div>
-          <div class="info-item"><strong>Patient Name</strong>${patientName}</div>
-          <div class="info-item"><strong>Patient Age</strong>${patientAge}</div>
-          <div class="info-item"><strong>Patient Sex</strong>${patientSex}</div>
-          <div class="info-item"><strong>Doctor Name</strong>${doctorName}</div>
+        <div class="patient-info">
+          <div><strong>Patient Name</strong>${patientName}</div>
+          <div><strong>Date</strong>${visit.visit_date || ''}</div>
+          <div><strong>Visit ID</strong>${visit.visit_number || ''}</div>
+          <div><strong>Age / Sex</strong>${patientAge} / ${patientSex}</div>
+          <div><strong>Doctor</strong>${doctorName}</div>
         </div>
-        <h2>Treatment Procedure</h2>
+        ${visit.chief_complaint ? `<div class="meta"><strong>Chief Complaint:</strong> ${visit.chief_complaint}</div>` : ''}
+        ${visit.diagnosis ? `<div class="meta"><strong>Diagnosis:</strong> ${visit.diagnosis}</div>` : ''}
+        ${visit.treatment_plan ? `<div class="meta"><strong>Treatment Plan:</strong> ${visit.treatment_plan}</div>` : ''}
+        <div class="treatments-title">Treatment Procedures</div>
         <table>
           <thead><tr><th>Procedure</th><th>Tooth</th><th>Cost</th><th>Notes</th></tr></thead>
           <tbody>${treatmentsRows || '<tr><td colspan="4">No treatments recorded</td></tr>'}</tbody>
         </table>
-        ${visit.diagnosis ? `<div class="meta"><strong>Diagnosis:</strong> ${visit.diagnosis}</div>` : ''}
-        ${visit.treatment_plan ? `<div class="meta"><strong>Treatment Plan:</strong> ${visit.treatment_plan}</div>` : ''}
-        ${visit.chief_complaint ? `<div class="meta"><strong>Chief Complaint:</strong> ${visit.chief_complaint}</div>` : ''}
+        ${treatments.length > 0 ? `<div class="total">Total Cost: ${totalCost.toFixed(2)}</div>` : ''}
       </body>
     </html>
   `;
@@ -1052,6 +1150,28 @@ ipcMain.handle('summary:pdf', async (_event, visitId, payload) => {
     });
   } catch (err) {
     dialog.showErrorBox('Generate Summary Failed', err.message);
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('summary:pdf-by-case', async (_event, caseId, payload) => {
+  try {
+    ensurePrivilege(payload && payload.actor, 'visits');
+    
+    const visits = await getVisitsByCaseId(caseId);
+    if (!visits || visits.length === 0) return { ok: false, error: 'No visits found for this case' };
+    
+    const treatments = await getTreatmentsByCaseId(caseId);
+    const html = renderCaseSummaryHtml(visits, treatments);
+    
+    const firstVisit = visits[0];
+    return printOrSavePdf(html, {
+      mode: 'pdf',
+      title: 'Save Case Summary PDF',
+      defaultPath: `CaseSummary_${firstVisit.patient_code}_${caseId}.pdf`
+    });
+  } catch (err) {
+    dialog.showErrorBox('Generate Case Summary Failed', err.message);
     return { ok: false, error: err.message };
   }
 });

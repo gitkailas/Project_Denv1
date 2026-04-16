@@ -31,6 +31,9 @@ const clinicStatus = document.getElementById('clinicStatus');
 const changePasswordCard = document.getElementById('changePasswordCard');
 const changePasswordForm = document.getElementById('changePasswordForm');
 const changePasswordStatus = document.getElementById('changePasswordStatus');
+const editUserModal = document.getElementById('editUserModal');
+const editUserForm = document.getElementById('editUserForm');
+const editUserStatus = document.getElementById('editUserStatus');
 const visitForm = document.getElementById('visitForm');
 const visitStatusEl = document.getElementById('visitStatus');
 const visitPatientSelect = document.getElementById('visitPatient');
@@ -108,6 +111,9 @@ const statDoctors = document.getElementById('statDoctors');
 const summaryForm = document.getElementById('summaryForm');
 const summaryStatus = document.getElementById('summaryStatus');
 const summaryVisitSelect = document.getElementById('summaryVisit');
+const summaryCaseSelect = document.getElementById('summaryCase');
+const summaryTypeSelect = document.getElementById('summaryType');
+const summaryPatientSelect = document.getElementById('summaryPatient');
 let currentUser = null;
 let isPatientFormEditing = false;
 let pendingNavigation = null;
@@ -224,6 +230,14 @@ function setAdminVisibility(isAdmin) {
       el.classList.add('hidden');
     }
   });
+  const adminNavLinks = document.querySelectorAll('.nav-item[data-section="admin"]');
+  adminNavLinks.forEach((el) => {
+    if (isAdmin) {
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  });
 }
 
 function applyPrivileges(user) {
@@ -263,7 +277,9 @@ function applyPrivileges(user) {
 
   navLinks.forEach((el) => {
     const key = el.getAttribute('data-section');
-    if (!key || allowed.has(key)) {
+    if (key === 'admin') {
+      el.classList.add('hidden');
+    } else if (!key || allowed.has(key)) {
       el.classList.remove('hidden');
     } else {
       el.classList.add('hidden');
@@ -287,14 +303,35 @@ async function loadUsers() {
   usersTable.innerHTML = '';
   rows.forEach((row) => {
     const tr = document.createElement('tr');
-    const privileges = row.privileges ? row.privileges : '';
-    const privilegesAttr = String(privileges).replace(/"/g, '&quot;');
+    let privilegesDisplay = '';
+    let privilegesAttr = '';
+    
+    if (row.privileges) {
+      try {
+        const parsed = typeof row.privileges === 'string' ? JSON.parse(row.privileges) : row.privileges;
+        if (parsed && parsed.full_access === true) {
+          privilegesDisplay = 'Full Access (Admin)';
+          privilegesAttr = JSON.stringify({ full_access: true });
+        } else if (Array.isArray(parsed)) {
+          privilegesDisplay = parsed.join(', ');
+          privilegesAttr = JSON.stringify(parsed);
+        } else {
+          privilegesDisplay = String(row.privileges);
+          privilegesAttr = String(row.privileges).replace(/"/g, '&quot;');
+        }
+      } catch {
+        privilegesDisplay = String(row.privileges);
+        privilegesAttr = String(row.privileges).replace(/"/g, '&quot;');
+      }
+    }
+    
     tr.innerHTML = `
       <td>${row.username}</td>
       <td>${row.role}</td>
       <td>${row.active ? 'Yes' : 'No'}</td>
-      <td>${privileges}</td>
+      <td>${privilegesDisplay}</td>
       <td class="actions">
+        <button type="button" data-action="edit" data-id="${row.id}" data-username="${row.username}" data-active="${row.active}" data-role="${row.role}" data-privileges="${privilegesAttr}">Edit</button>
         <button type="button" data-action="toggle" data-id="${row.id}" data-active="${row.active}" data-role="${row.role}" data-privileges="${privilegesAttr}">${row.active ? 'Disable' : 'Enable'}</button>
         <button type="button" data-action="reset" data-id="${row.id}">Reset Password</button>
         <button type="button" data-action="delete" data-id="${row.id}">Delete</button>
@@ -354,6 +391,7 @@ async function loadVisits() {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>${row.visit_number || ''}</td>
+      <td>${row.case_id || ''}</td>
       <td>${row.visit_date}</td>
       <td>${tokenDisplay}</td>
       <td>${row.patient_code} - ${row.first_name} ${row.last_name}</td>
@@ -735,7 +773,12 @@ userForm.addEventListener('submit', async (e) => {
   userStatus.textContent = 'Saving...';
   const formData = new FormData(userForm);
   const data = Object.fromEntries(formData.entries());
-  const privileges = formData.getAll('privileges').map((p) => p.trim()).filter(Boolean);
+  let privileges = formData.getAll('privileges').map((p) => p.trim()).filter(Boolean);
+  
+  if (data.role === 'admin') {
+    privileges = { full_access: true };
+  }
+  
   const payload = {
     username: data.username,
     password: data.password,
@@ -762,6 +805,48 @@ usersTable.addEventListener('click', async (e) => {
   const action = target.getAttribute('data-action');
   const id = Number(target.getAttribute('data-id'));
   if (!action || !id) return;
+
+  if (action === 'edit') {
+    const username = target.getAttribute('data-username');
+    const active = target.getAttribute('data-active') === '1';
+    const role = target.getAttribute('data-role') || 'staff';
+    const privilegesRaw = target.getAttribute('data-privileges') || '';
+    let privileges = [];
+    let isFullAccess = false;
+    try {
+      const parsed = privilegesRaw ? JSON.parse(privilegesRaw) : null;
+      if (parsed && parsed.full_access === true) {
+        isFullAccess = true;
+      } else if (Array.isArray(parsed)) {
+        privileges = parsed;
+      }
+    } catch {
+      privileges = [];
+    }
+    
+    document.getElementById('editUserId').value = id;
+    document.getElementById('editUsername').value = username;
+    document.getElementById('editUserRole').value = role;
+    document.getElementById('editUserActive').value = active ? '1' : '0';
+    
+    const privSelect = document.getElementById('editUserPrivileges');
+    Array.from(privSelect.options).forEach(opt => {
+      if (isFullAccess || role === 'admin') {
+        opt.selected = true;
+      } else {
+        opt.selected = privileges.includes(opt.value);
+      }
+    });
+    
+    if (role === 'admin') {
+      privSelect.disabled = true;
+    } else {
+      privSelect.disabled = false;
+    }
+    
+    editUserModal.classList.remove('hidden');
+    return;
+  }
 
   if (action === 'reset') {
     const newPassword = window.prompt('Enter new password');
@@ -798,6 +883,58 @@ usersTable.addEventListener('click', async (e) => {
     await loadUsers();
   }
 });
+
+if (editUserForm) {
+  document.getElementById('editUserRole').addEventListener('change', function() {
+    const privSelect = document.getElementById('editUserPrivileges');
+    if (this.value === 'admin') {
+      Array.from(privSelect.options).forEach(opt => opt.selected = true);
+      privSelect.disabled = true;
+    } else {
+      privSelect.disabled = false;
+    }
+  });
+  
+  editUserForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    editUserStatus.textContent = 'Saving...';
+    
+    const userId = Number(document.getElementById('editUserId').value);
+    const role = document.getElementById('editUserRole').value;
+    const active = document.getElementById('editUserActive').value === '1';
+    
+    let privileges;
+    if (role === 'admin') {
+      privileges = { full_access: true };
+    } else {
+      const privSelect = document.getElementById('editUserPrivileges');
+      privileges = Array.from(privSelect.selectedOptions).map(opt => opt.value);
+    }
+    
+    const result = await window.api.updateUser(userId, {
+      role,
+      active,
+      privileges,
+      actor_id: currentUser ? currentUser.id : null,
+      actor_username: currentUser ? currentUser.username : null,
+      actor: currentUser || null
+    });
+    
+    if (result && result.ok !== false) {
+      editUserStatus.textContent = 'User updated!';
+      editUserModal.classList.add('hidden');
+      await loadUsers();
+    } else {
+      editUserStatus.textContent = result?.error || 'Failed to update user';
+    }
+  });
+}
+
+if (document.getElementById('closeEditUserModal')) {
+  document.getElementById('closeEditUserModal').addEventListener('click', () => {
+    editUserModal.classList.add('hidden');
+  });
+}
 
 if (auditForm) {
   auditForm.addEventListener('submit', async (e) => {
@@ -1055,7 +1192,37 @@ visitPatientSelect.addEventListener('change', async () => {
     visitDoctorSelect.disabled = false;
     visitPhoneSearchStatus.textContent = 'Patient selected. Select Visit Date to check for appointment.';
   }
+  if (patientId) {
+    await loadCaseOptionsForPatient(patientId);
+  } else {
+    const visitCaseSelect = document.getElementById('visitCase');
+    if (visitCaseSelect) {
+      visitCaseSelect.innerHTML = '<option value="">New Case</option>';
+    }
+  }
 });
+
+async function loadCaseOptionsForPatient(patientId) {
+  const visitCaseSelect = document.getElementById('visitCase');
+  if (!visitCaseSelect) return;
+  
+  const visits = await window.api.getVisitsByPatient(patientId, { actor: currentUser || null });
+  const uniqueCases = new Map();
+  
+  visits.forEach(v => {
+    if (v.case_id) {
+      uniqueCases.set(v.case_id, v.case_id);
+    }
+  });
+  
+  visitCaseSelect.innerHTML = '<option value="">New Case</option>';
+  uniqueCases.forEach((caseId) => {
+    const option = document.createElement('option');
+    option.value = caseId;
+    option.textContent = caseId;
+    visitCaseSelect.appendChild(option);
+  });
+}
 
 visitDateInput.addEventListener('change', async () => {
   const patientId = visitPatientSelect.value;
@@ -1246,7 +1413,7 @@ visitForm.addEventListener('submit', async (e) => {
   
   const result = await window.api.addVisit(data);
 
-  if (result.ok) {
+if (result.ok) {
     const today = new Date().toISOString().split('T')[0];
     visitForm.reset();
     visitDateInput.value = today;
@@ -1257,8 +1424,12 @@ visitForm.addEventListener('submit', async (e) => {
     visitIsWalkInInput.value = '0';
     visitDoctorSelect.disabled = false;
     visitPhoneSearchStatus.textContent = '';
+    const visitCaseSelect = document.getElementById('visitCase');
+    if (visitCaseSelect) {
+      visitCaseSelect.innerHTML = '<option value="">New Case</option>';
+    }
     const message = result.visit_number 
-      ? `Visit created! Visit ID: ${result.visit_number}, Token: ${String(result.token_number || '').padStart(3, '0')}`
+      ? `Visit created! Visit ID: ${result.visit_number}, Case: ${result.case_id || 'New'}, Token: ${String(result.token_number || '').padStart(3, '0')}`
       : 'Visit created successfully!';
     alert(message);
     visitStatusEl.textContent = 'Visit has been created!';
@@ -1430,17 +1601,100 @@ prescriptionItemForm.addEventListener('submit', async (e) => {
   }
 });
 
-if (summaryForm) {
+if (summaryForm && summaryPatientSelect && summaryCaseSelect && summaryVisitSelect && summaryTypeSelect) {
+  const caseSelectLabel = document.getElementById('caseSelectLabel');
+  const visitSelectLabel = document.getElementById('visitSelectLabel');
+
+  if (summaryPatientSelect) {
+    summaryPatientSelect.addEventListener('change', async () => {
+      const patientId = summaryPatientSelect.value;
+      if (!patientId) {
+        summaryCaseSelect.innerHTML = '<option value="">Select patient first</option>';
+        summaryVisitSelect.innerHTML = '<option value="">Select patient first</option>';
+        summaryCaseSelect.disabled = true;
+        summaryVisitSelect.disabled = true;
+        return;
+      }
+
+      const visits = await window.api.getVisitsByPatient(patientId, { actor: currentUser || null });
+      
+      const uniqueCases = new Map();
+      visits.forEach(v => {
+        if (v.case_id) {
+          uniqueCases.set(v.case_id, v.case_id);
+        }
+      });
+
+      summaryCaseSelect.innerHTML = '<option value="">Select case</option>';
+      uniqueCases.forEach((caseId) => {
+        const option = document.createElement('option');
+        option.value = caseId;
+        option.textContent = caseId;
+        summaryCaseSelect.appendChild(option);
+      });
+      summaryCaseSelect.disabled = false;
+
+      summaryVisitSelect.innerHTML = '<option value="">Select visit</option>';
+      visits.forEach(v => {
+        const option = document.createElement('option');
+        option.value = v.id;
+        option.textContent = `${v.visit_date} - ${v.visit_number || v.id}`;
+        summaryVisitSelect.appendChild(option);
+      });
+      summaryVisitSelect.disabled = false;
+    });
+  }
+
+  if (summaryTypeSelect) {
+    summaryTypeSelect.addEventListener('change', () => {
+      const type = summaryTypeSelect.value;
+      if (type === 'case') {
+        caseSelectLabel.classList.remove('hidden');
+        visitSelectLabel.classList.add('hidden');
+        summaryCaseSelect.disabled = false;
+        summaryVisitSelect.disabled = true;
+        summaryVisitSelect.required = false;
+        summaryCaseSelect.required = true;
+      } else {
+        caseSelectLabel.classList.add('hidden');
+        visitSelectLabel.classList.remove('hidden');
+        summaryCaseSelect.disabled = true;
+        summaryVisitSelect.disabled = false;
+        summaryVisitSelect.required = true;
+        summaryCaseSelect.required = false;
+      }
+    });
+  }
+
   summaryForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const visitId = Number(summaryVisitSelect.value);
-    if (!visitId) {
-      summaryStatus.textContent = 'Please select a visit.';
+    const type = summaryTypeSelect ? summaryTypeSelect.value : 'case';
+    const patientId = summaryPatientSelect ? summaryPatientSelect.value : '';
+    
+    if (!patientId) {
+      summaryStatus.textContent = 'Please select a patient.';
       return;
     }
-    summaryStatus.textContent = 'Generating PDF...';
-    const result = await window.api.generateVisitSummaryPdf(visitId, { actor: currentUser || null });
-    summaryStatus.textContent = result.ok ? 'PDF saved.' : (result.error || 'Failed to generate PDF.');
+    
+    if (type === 'case') {
+      const caseId = summaryCaseSelect.value;
+      if (!caseId) {
+        summaryStatus.textContent = 'Please select a case.';
+        return;
+      }
+      summaryStatus.textContent = 'Generating case summary PDF...';
+      const result = await window.api.generateCaseSummaryPdf(caseId, { actor: currentUser || null });
+      summaryStatus.textContent = result.ok ? 'PDF saved.' : (result.error || 'Failed to generate PDF.');
+    } else {
+      const visitId = Number(summaryVisitSelect.value);
+      if (!visitId) {
+        summaryStatus.textContent = 'Please select a visit.';
+        return;
+      }
+      summaryStatus.textContent = 'Generating PDF...';
+      const result = await window.api.generateVisitSummaryPdf(visitId, { actor: currentUser || null });
+      summaryStatus.textContent = result.ok ? 'PDF saved.' : (result.error || 'Failed to generate PDF.');
+    }
   });
 }
 
@@ -1569,7 +1823,7 @@ async function loadAllData() {
     await loadVisits();
     await loadVisitOptions();
   }
-  if (canAccessSection('treatments')) {
+if (canAccessSection('treatments')) {
     await loadTreatments();
   }
   if (canAccessSection('appointments')) {
@@ -1590,6 +1844,27 @@ async function loadAllData() {
     await loadDoctorOptions();
     await loadDoctors();
   }
+  await loadCaseOptionsForSummary();
+}
+
+async function loadCaseOptionsForSummary() {
+  const summaryPatientSelect = document.getElementById('summaryPatient');
+  const summaryCaseSelect = document.getElementById('summaryCase');
+  if (!summaryPatientSelect || !summaryCaseSelect) return;
+  
+  if (!currentUser) return;
+  
+  const patients = await window.api.listPatientsBasic({ actor: currentUser });
+  summaryPatientSelect.innerHTML = '<option value="">Select patient</option>';
+  patients.forEach(p => {
+    const option = document.createElement('option');
+    option.value = p.id;
+    option.textContent = `${p.patient_code} - ${p.first_name} ${p.last_name}`;
+    summaryPatientSelect.appendChild(option);
+  });
+  
+  summaryCaseSelect.innerHTML = '<option value="">Select patient first</option>';
+  summaryCaseSelect.disabled = true;
 }
 
 
