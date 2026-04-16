@@ -792,12 +792,27 @@ userForm.addEventListener('submit', async (e) => {
   const result = await window.api.addUser(payload);
   if (result.ok) {
     userForm.reset();
+    document.querySelectorAll('#userForm input[name="privileges"]').forEach(cb => cb.checked = false);
     userStatus.textContent = 'User created.';
     await loadUsers();
   } else {
     userStatus.textContent = result.error || 'Failed to create user.';
   }
 });
+
+if (userForm) {
+  userForm.querySelector('select[name="role"]').addEventListener('change', function() {
+    const privCheckboxes = userForm.querySelectorAll('input[name="privileges"]');
+    if (this.value === 'admin') {
+      privCheckboxes.forEach(cb => {
+        cb.checked = true;
+        cb.disabled = true;
+      });
+    } else {
+      privCheckboxes.forEach(cb => cb.disabled = false);
+    }
+  });
+}
 
 usersTable.addEventListener('click', async (e) => {
   const target = e.target;
@@ -806,7 +821,7 @@ usersTable.addEventListener('click', async (e) => {
   const id = Number(target.getAttribute('data-id'));
   if (!action || !id) return;
 
-  if (action === 'edit') {
+if (action === 'edit') {
     const username = target.getAttribute('data-username');
     const active = target.getAttribute('data-active') === '1';
     const role = target.getAttribute('data-role') || 'staff';
@@ -829,22 +844,22 @@ usersTable.addEventListener('click', async (e) => {
     document.getElementById('editUserRole').value = role;
     document.getElementById('editUserActive').value = active ? '1' : '0';
     
-    const privSelect = document.getElementById('editUserPrivileges');
-    Array.from(privSelect.options).forEach(opt => {
+    const privCheckboxes = document.querySelectorAll('#editPrivilegesContainer input[name="privileges"]');
+    privCheckboxes.forEach(cb => {
       if (isFullAccess || role === 'admin') {
-        opt.selected = true;
+        cb.checked = true;
       } else {
-        opt.selected = privileges.includes(opt.value);
+        cb.checked = privileges.includes(cb.value);
       }
     });
     
     if (role === 'admin') {
-      privSelect.disabled = true;
+      privCheckboxes.forEach(cb => cb.disabled = true);
     } else {
-      privSelect.disabled = false;
+      privCheckboxes.forEach(cb => cb.disabled = false);
     }
     
-    editUserModal.classList.remove('hidden');
+editUserModal.classList.remove('hidden');
     return;
   }
 
@@ -886,12 +901,14 @@ usersTable.addEventListener('click', async (e) => {
 
 if (editUserForm) {
   document.getElementById('editUserRole').addEventListener('change', function() {
-    const privSelect = document.getElementById('editUserPrivileges');
+    const privCheckboxes = document.querySelectorAll('#editPrivilegesContainer input[name="privileges"]');
     if (this.value === 'admin') {
-      Array.from(privSelect.options).forEach(opt => opt.selected = true);
-      privSelect.disabled = true;
+      privCheckboxes.forEach(cb => {
+        cb.checked = true;
+        cb.disabled = true;
+      });
     } else {
-      privSelect.disabled = false;
+      privCheckboxes.forEach(cb => cb.disabled = false);
     }
   });
   
@@ -907,8 +924,8 @@ if (editUserForm) {
     if (role === 'admin') {
       privileges = { full_access: true };
     } else {
-      const privSelect = document.getElementById('editUserPrivileges');
-      privileges = Array.from(privSelect.selectedOptions).map(opt => opt.value);
+      const privCheckboxes = document.querySelectorAll('#editPrivilegesContainer input[name="privileges"]:checked');
+      privileges = Array.from(privCheckboxes).map(cb => cb.value);
     }
     
     const result = await window.api.updateUser(userId, {

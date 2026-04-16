@@ -656,21 +656,22 @@
                   <option value="0">No</option>
                 </select>
               </label>
-              <label class="full">
-                Privileges
-                <select name="privileges" id="userPrivileges" multiple>
-                  <option value="patients">Patients</option>
-                  <option value="visits">Visits</option>
-                  <option value="treatments">Treatments</option>
-                  <option value="appointments">Appointments</option>
-                  <option value="doctors">Doctors</option>
-                  <option value="reports">Reports</option>
-                  <option value="billing">Billing</option>
-                  <option value="prescriptions">Prescriptions</option>
-                  <option value="summary">Summary</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </label>
+<label class="full">
+                  Privileges
+                  <div class="privileges-grid">
+                    <label><input type="checkbox" name="privileges" value="patients" /> Patients</label>
+                    <label><input type="checkbox" name="privileges" value="visits" /> Visits</label>
+                    <label><input type="checkbox" name="privileges" value="treatments" /> Treatments</label>
+                    <label><input type="checkbox" name="privileges" value="appointments" /> Appointments</label>
+                    <label><input type="checkbox" name="privileges" value="doctors" /> Doctors</label>
+                    <label><input type="checkbox" name="privileges" value="reports" /> Reports</label>
+                    <label><input type="checkbox" name="privileges" value="billing" /> Billing</label>
+                    <label><input type="checkbox" name="privileges" value="prescriptions" /> Prescriptions</label>
+                    <label><input type="checkbox" name="privileges" value="summary" /> Summary</label>
+                    <label><input type="checkbox" name="privileges" value="admin" /> Admin</label>
+                  </div>
+                  <small class="muted">Select the privileges to assign to this user</small>
+                </label>
             </div>
             <button type="submit">Create User</button>
             <span id="userStatus"></span>
@@ -718,21 +719,21 @@
                     <option value="0">No</option>
                   </select>
                 </label>
-                <label class="full">
+<label class="full">
                   Privileges
-                  <select name="privileges" id="editUserPrivileges" multiple>
-                    <option value="patients">Patients</option>
-                    <option value="visits">Visits</option>
-                    <option value="treatments">Treatments</option>
-                    <option value="appointments">Appointments</option>
-                    <option value="doctors">Doctors</option>
-                    <option value="reports">Reports</option>
-                    <option value="billing">Billing</option>
-                    <option value="prescriptions">Prescriptions</option>
-                    <option value="summary">Summary</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                  <small class="muted">Hold Ctrl/Cmd to select multiple</small>
+                  <div class="privileges-grid" id="editPrivilegesContainer">
+                    <label><input type="checkbox" name="privileges" value="patients" /> Patients</label>
+                    <label><input type="checkbox" name="privileges" value="visits" /> Visits</label>
+                    <label><input type="checkbox" name="privileges" value="treatments" /> Treatments</label>
+                    <label><input type="checkbox" name="privileges" value="appointments" /> Appointments</label>
+                    <label><input type="checkbox" name="privileges" value="doctors" /> Doctors</label>
+                    <label><input type="checkbox" name="privileges" value="reports" /> Reports</label>
+                    <label><input type="checkbox" name="privileges" value="billing" /> Billing</label>
+                    <label><input type="checkbox" name="privileges" value="prescriptions" /> Prescriptions</label>
+                    <label><input type="checkbox" name="privileges" value="summary" /> Summary</label>
+                    <label><input type="checkbox" name="privileges" value="admin" /> Admin</label>
+                  </div>
+                  <small class="muted">Select the privileges to assign to this user</small>
                 </label>
               </div>
               <button type="submit">Save Changes</button>

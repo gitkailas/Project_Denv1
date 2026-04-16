@@ -50,20 +50,25 @@ function verifyPassword(password, storedHash) {
 }
 
 function ensureAdminUser(database) {
-  const sql = `SELECT COUNT(*) AS count FROM users`;
   return new Promise((resolve, reject) => {
-    database.get(sql, (err, row) => {
+    const upgradeSql = `UPDATE users SET privileges = ? WHERE role = 'admin' AND (privileges IS NULL OR privileges != ?)`;
+    const fullAccessPrivileges = JSON.stringify({ full_access: true });
+    database.run(upgradeSql, [fullAccessPrivileges, fullAccessPrivileges], (err) => {
       if (err) return reject(err);
-      if (row && row.count > 0) return resolve();
-      const adminHash = hashPassword('admin');
-      const insertSql = `
-        INSERT INTO users (username, password_hash, role, privileges, active)
-        VALUES (?, ?, 'admin', ?, 1)
-      `;
-      const privileges = JSON.stringify({ full_access: true });
-      database.run(insertSql, ['admin', adminHash, privileges], (err2) => {
+      const sql = `SELECT COUNT(*) AS count FROM users`;
+      database.get(sql, (err2, row) => {
         if (err2) return reject(err2);
-        resolve();
+        if (row && row.count > 0) return resolve();
+        const adminHash = hashPassword('admin');
+        const insertSql = `
+          INSERT INTO users (username, password_hash, role, privileges, active)
+          VALUES (?, ?, 'admin', ?, 1)
+        `;
+        const privileges = JSON.stringify({ full_access: true });
+        database.run(insertSql, ['admin', adminHash, privileges], (err3) => {
+          if (err3) return reject(err3);
+          resolve();
+        });
       });
     });
   });
