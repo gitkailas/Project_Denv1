@@ -1,0 +1,30 @@
+[2026-04-20T16:22:19.517Z] visits:add called with payload: {"patient_id":"5","visit_date":"2026-04-20","appointment_id":7,"is_walk_in":0,"case_id":"","chief_complaint":"","diagnosis":"","treatment_plan":"extraction 1 3","notes":"","actor":{"id":1,"username":"admin","role":"admin","privileges":{"full_access":true}},"actor_id":1,"actor_username":"admin","token_number":"001"}
+[2026-04-20T16:22:19.525Z] insertVisit result: {"id":3,"visit_number":"VN-0001","token_number":1,"case_id":"CS-0001"}
+[2026-04-20T16:22:19.526Z] insertVisit completed, about to add audit log
+[2026-04-20T16:22:19.527Z] Audit log added
+[2026-04-20T16:22:19.527Z] Visit created successfully, returning result
+[2026-04-20T16:56:24.082Z] visits:add called with payload: {"patient_id":"5","visit_date":"2026-04-21","appointment_id":null,"is_walk_in":1,"doctor_id":"4","chief_complaint":"pain","diagnosis":"","treatment_plan":"","notes":"","actor":{"id":1,"username":"admin","role":"admin","privileges":{"full_access":true}},"actor_id":1,"actor_username":"admin","token_number":""}
+[2026-04-20T16:56:24.089Z] insertVisit result: {"id":4,"visit_number":"VN-0002","token_number":1,"case_id":"CS-0002"}
+[2026-04-20T16:56:24.089Z] insertVisit completed, about to add audit log
+[2026-04-20T16:56:24.091Z] Audit log added
+[2026-04-20T16:56:24.091Z] Visit created successfully, returning result
+[2026-04-20T17:33:36.209Z] visits:add called with payload: {"id":"","patient_id":"2","visit_date":"2026-04-20","appointment_id":null,"is_walk_in":1,"doctor_id":"4","case_id":"202604202326","chief_complaint":"","diagnosis":"","treatment_plan":"","notes":"","actor":{"id":1,"username":"admin","role":"admin","privileges":{"full_access":true}},"actor_id":1,"actor_username":"admin","token_number":""}
+[2026-04-20T17:33:36.214Z] insertVisit result: {"id":5,"visit_number":"VN-0003","token_number":1,"case_id":"202604202326"}
+[2026-04-20T17:33:36.214Z] insertVisit completed, about to add audit log
+[2026-04-20T17:33:36.215Z] Audit log added
+[2026-04-20T17:33:36.215Z] Visit created successfully, returning result
+[2026-04-20T17:57:41.435Z] visits:add called with payload: {"id":"","patient_id":"2","visit_date":"2026-04-21","appointment_id":8,"is_walk_in":0,"case_id":"202604202326","chief_complaint":"","diagnosis":"","treatment_plan":"","notes":"","actor":{"id":1,"username":"admin","role":"admin","privileges":{"full_access":true}},"actor_id":1,"actor_username":"admin","token_number":"001"}
+[2026-04-20T17:57:41.444Z] insertVisit result: {"id":6,"visit_number":"VN-0004","token_number":1,"case_id":"202604202326"}
+[2026-04-20T17:57:41.444Z] insertVisit completed, about to add audit log
+[2026-04-20T17:57:41.446Z] Audit log added
+[2026-04-20T17:57:41.446Z] Visit created successfully, returning result
+[2026-04-20T19:41:11.725Z] visits:add called with payload: {"patient_id":"5","visit_date":"2026-04-20","appointment_id":null,"is_walk_in":1,"doctor_id":"1","case_id":"202604210001","chief_complaint":"testing 1","diagnosis":"testing 2","treatment_plan":"testing 3","notes":"","actor":{"id":1,"username":"admin","role":"admin","privileges":{"full_access":true}},"actor_id":1,"actor_username":"admin","token_number":""}
+[2026-04-20T19:41:11.729Z] insertVisit result: {"id":3,"visit_number":"VN-0001","token_number":1,"case_id":"202604210001"}
+[2026-04-20T19:41:11.729Z] insertVisit completed, about to add audit log
+[2026-04-20T19:41:11.730Z] Audit log added
+[2026-04-20T19:41:11.730Z] Visit created successfully, returning result
+[2026-04-21T05:52:45.003Z] visits:add called with payload: {"id":"","patient_id":"5","visit_date":"2026-04-21","appointment_id":7,"is_walk_in":0,"case_id":"202604210001","chief_complaint":"","diagnosis":"","treatment_plan":"","notes":"","actor":{"id":1,"username":"admin","role":"admin","privileges":{"full_access":true}},"actor_id":1,"actor_username":"admin","token_number":"001"}
+[2026-04-21T05:52:45.010Z] insertVisit result: {"id":4,"visit_number":"VN-0002","token_number":1,"case_id":"202604210001"}
+[2026-04-21T05:52:45.010Z] insertVisit completed, about to add audit log
+[2026-04-21T05:52:45.010Z] Audit log added
+[2026-04-21T05:52:45.010Z] Visit created successfully, returning result

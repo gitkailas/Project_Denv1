@@ -240,6 +240,14 @@ h2 { margin-top: 0; margin-bottom: 20px; }
   font-size: 14px;
 }
 
+.filter-row input[type="text"] {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+  min-width: 280px;
+}
+
 .filter-row button {
   padding: 8px 16px;
   border: none;
@@ -256,6 +264,34 @@ h2 { margin-top: 0; margin-bottom: 20px; }
 
 .filter-row button:last-child {
   background: var(--muted);
+}
+
+.pagination-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pagination-row select,
+.pagination-row button {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+}
+
+.pagination-row button {
+  cursor: pointer;
+}
+
+.pagination-row button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 form .grid {
@@ -443,6 +479,36 @@ table {
   width: 100%;
   border-collapse: collapse;
   margin-top: 16px;
+}
+
+#summaryPreviewEditor {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.summary-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.summary-preview-grid .full {
+  grid-column: 1 / -1;
+}
+
+.summary-preview-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.summary-preview-actions button {
+  background: #dc2626;
+}
+
+.summary-preview-actions button:hover {
+  background: #b91c1c;
 }
 
 th, td {

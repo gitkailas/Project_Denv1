@@ -1,4 +1,16 @@
 const form = document.getElementById('patientForm');
+
+window.onerror = (msg, src, line, col, err) => {
+  const info = `RENDERER ERROR: ${msg} @ ${src}:${line}:${col}`;
+  console.error(info, err);
+  if (window.api && window.api.logError) window.api.logError(info);
+};
+window.addEventListener('unhandledrejection', (e) => {
+  const info = `UNHANDLED PROMISE: ${e.reason}`;
+  console.error(info);
+  if (window.api && window.api.logError) window.api.logError(info);
+});
+
 const statusEl = document.getElementById('status');
 const tableBody = document.getElementById('patientsTable');
 const patientDetailForm = document.getElementById('patientDetailForm');
@@ -17,15 +29,25 @@ const appSidebar = document.getElementById('appSidebar');
 const logoutBtn = document.getElementById('logoutBtn');
 const changePasswordBtn = document.getElementById('changePasswordBtn');
 const adminSections = document.querySelectorAll('.admin-only');
+const masterSections = document.querySelectorAll('.master-only');
 const userForm = document.getElementById('userForm');
 const userStatus = document.getElementById('userStatus');
 const usersTable = document.getElementById('usersTable');
+const backupCreateBtn = document.getElementById('backupCreateBtn');
+const backupRestoreBtn = document.getElementById('backupRestoreBtn');
+const backupRecoveryStatus = document.getElementById('backupRecoveryStatus');
+const sqlTableSelect = document.getElementById('sqlTableSelect');
+const sqlLoadTablesBtn = document.getElementById('sqlLoadTablesBtn');
+const sqlPreviewTableBtn = document.getElementById('sqlPreviewTableBtn');
+const sqlEditor = document.getElementById('sqlEditor');
+const sqlRunBtn = document.getElementById('sqlRunBtn');
+const sqlStatus = document.getElementById('sqlStatus');
+const sqlMeta = document.getElementById('sqlMeta');
+const sqlResultHead = document.getElementById('sqlResultHead');
+const sqlResultBody = document.getElementById('sqlResultBody');
 const auditForm = document.getElementById('auditForm');
 const auditStatus = document.getElementById('auditStatus');
 const auditTable = document.getElementById('auditTable');
-const whatsappTestForm = document.getElementById('whatsappTestForm');
-const whatsappTestStatus = document.getElementById('whatsappTestStatus');
-const whatsappDebug = document.getElementById('whatsappDebug');
 const clinicForm = document.getElementById('clinicForm');
 const clinicStatus = document.getElementById('clinicStatus');
 const changePasswordCard = document.getElementById('changePasswordCard');
@@ -35,13 +57,22 @@ const editUserModal = document.getElementById('editUserModal');
 const editUserForm = document.getElementById('editUserForm');
 const editUserStatus = document.getElementById('editUserStatus');
 const visitForm = document.getElementById('visitForm');
+const visitEditIdInput = document.getElementById('visitEditId');
+const visitSubmitBtn = document.getElementById('visitSubmitBtn');
+const visitCancelEditBtn = document.getElementById('visitCancelEditBtn');
 const visitStatusEl = document.getElementById('visitStatus');
 const visitPatientSelect = document.getElementById('visitPatient');
 const visitsTableBody = document.getElementById('visitsTable');
+const visitFilterInput = document.getElementById('visitFilterInput');
+const visitFilterBtn = document.getElementById('visitFilterBtn');
+const visitClearFilterBtn = document.getElementById('visitClearFilterBtn');
 const visitPhoneSearchInput = document.getElementById('visitPhoneSearch');
 const visitPhoneSearchBtn = document.getElementById('visitPhoneSearchBtn');
 const visitPhoneSearchStatus = document.getElementById('visitPhoneSearchStatus');
 const visitDoctorSelect = document.getElementById('visitDoctor');
+const visitCaseSelect = document.getElementById('visitCaseSelect');
+const visitCaseInput = document.getElementById('visitCaseInput');
+const visitGenerateCaseBtn = document.getElementById('visitGenerateCaseBtn');
 const visitTokenNumberInput = document.getElementById('visitTokenNumber');
 const visitIsWalkInInput = document.getElementById('visitIsWalkIn');
 const appointmentInfoDiv = document.getElementById('appointmentInfo');
@@ -51,6 +82,9 @@ const visitAppointmentIdInput = document.getElementById('visitAppointmentId');
 const visitDateInput = document.getElementById('visitDate');
 const treatmentForm = document.getElementById('treatmentForm');
 const treatmentStatusEl = document.getElementById('treatmentStatus');
+const treatmentIdInput = document.getElementById('treatmentId');
+const treatmentSubmitBtn = document.getElementById('treatmentSubmitBtn');
+const treatmentCancelEditBtn = document.getElementById('treatmentCancelEditBtn');
 const treatmentVisitSelect = document.getElementById('treatmentVisit');
 const treatmentsTableBody = document.getElementById('treatmentsTable');
 const appointmentForm = document.getElementById('appointmentForm');
@@ -114,8 +148,86 @@ const summaryVisitSelect = document.getElementById('summaryVisit');
 const summaryCaseSelect = document.getElementById('summaryCase');
 const summaryTypeSelect = document.getElementById('summaryType');
 const summaryPatientSelect = document.getElementById('summaryPatient');
+const summaryGenerateBtn = document.getElementById('summaryGenerateBtn');
+const summaryPreviewEditor = document.getElementById('summaryPreviewEditor');
 let currentUser = null;
 let isPatientFormEditing = false;
+function isAdminLike(user) {
+  return !!user && (user.role === 'admin' || user.role === 'super_admin');
+}
+
+function isMasterUser(user) {
+  return !!user && user.role === 'super_admin';
+}
+
+function quoteIdentifier(identifier) {
+  return `"${String(identifier || '').replace(/"/g, '""')}"`;
+}
+
+function clearSqlResult() {
+  if (sqlResultHead) sqlResultHead.innerHTML = '';
+  if (sqlResultBody) sqlResultBody.innerHTML = '';
+  if (sqlMeta) sqlMeta.textContent = '';
+}
+
+function renderSqlResult(result) {
+  clearSqlResult();
+  if (!result) return;
+
+  if (result.mode === 'command') {
+    if (sqlMeta) {
+      const changeText = `Changes: ${result.changes || 0}`;
+      const insertText = result.lastInsertRowid ? `, Last Insert ID: ${result.lastInsertRowid}` : '';
+      sqlMeta.textContent = `${changeText}${insertText}`;
+    }
+    return;
+  }
+
+  const rows = Array.isArray(result.rows) ? result.rows : [];
+  if (sqlMeta) sqlMeta.textContent = `Rows: ${rows.length}`;
+  if (rows.length === 0) return;
+
+  const columns = Object.keys(rows[0] || {});
+  const headerRow = document.createElement('tr');
+  columns.forEach((column) => {
+    const th = document.createElement('th');
+    th.textContent = column;
+    headerRow.appendChild(th);
+  });
+  if (sqlResultHead) sqlResultHead.appendChild(headerRow);
+
+  rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    columns.forEach((column) => {
+      const td = document.createElement('td');
+      const value = row[column];
+      td.textContent = value === null || value === undefined ? '' : String(value);
+      tr.appendChild(td);
+    });
+    if (sqlResultBody) sqlResultBody.appendChild(tr);
+  });
+}
+
+async function loadSqlTables() {
+  if (!isMasterUser(currentUser)) return;
+  const result = await window.api.listSqlTables({ actor: currentUser });
+  if (!result.ok) {
+    if (sqlStatus) sqlStatus.textContent = result.error || 'Failed to load tables.';
+    return;
+  }
+
+  if (sqlTableSelect) {
+    sqlTableSelect.innerHTML = '<option value="">Select table</option>';
+    result.tables.forEach((tableName) => {
+      const option = document.createElement('option');
+      option.value = tableName;
+      option.textContent = tableName;
+      sqlTableSelect.appendChild(option);
+    });
+  }
+
+  if (sqlStatus) sqlStatus.textContent = `Loaded ${result.tables.length} tables.`;
+}
 let pendingNavigation = null;
 
 function resetPatientDetailForm() {
@@ -196,6 +308,8 @@ async function loadPatients() {
     `;
     tableBody.appendChild(tr);
   });
+  setTablePage('patients', 1);
+  applyTablePagination('patients', tableBody);
   if (statPatients) statPatients.textContent = `${rows.length} records`;
 }
 
@@ -238,12 +352,31 @@ function setAdminVisibility(isAdmin) {
       el.classList.add('hidden');
     }
   });
+
+  const clinicNavLinks = document.querySelectorAll('.nav-item[data-section="clinic"]');
+  clinicNavLinks.forEach((el) => {
+    if (isAdmin) {
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  });
+}
+
+function setMasterVisibility(isAdminOrMaster) {
+  masterSections.forEach((el) => {
+    if (isAdminOrMaster) {
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  });
 }
 
 function applyPrivileges(user) {
   const allSections = document.querySelectorAll('[data-section]');
   const navLinks = appSidebar.querySelectorAll('.nav-item');
-  const fullAccess = user.role === 'admin' || (user.privileges && user.privileges.full_access);
+  const fullAccess = isAdminLike(user) || (user.privileges && user.privileges.full_access);
   const allowed = new Set();
 
   if (fullAccess) {
@@ -289,7 +422,7 @@ function applyPrivileges(user) {
 
 function canAccessSection(section) {
   if (!currentUser) return false;
-  if (currentUser.role === 'admin') return true;
+  if (isAdminLike(currentUser)) return true;
   const privileges = Array.isArray(currentUser.privileges) ? currentUser.privileges : [];
   if (section === 'doctors') {
     return privileges.includes('doctors') || privileges.includes('visits') || privileges.includes('appointments');
@@ -297,11 +430,111 @@ function canAccessSection(section) {
   return privileges.includes(section);
 }
 
+const DEFAULT_PAGE_SIZE = 10;
+const tablePaginationState = {};
+
+function getPaginationState(tableKey) {
+  if (!tablePaginationState[tableKey]) {
+    tablePaginationState[tableKey] = { page: 1, pageSize: DEFAULT_PAGE_SIZE };
+  }
+  return tablePaginationState[tableKey];
+}
+
+function setTablePage(tableKey, page) {
+  const state = getPaginationState(tableKey);
+  state.page = page;
+}
+
+function getActiveRows(tableBody) {
+  return Array.from(tableBody.querySelectorAll('tr')).filter((tr) => tr.dataset.filteredOut !== '1');
+}
+
+function ensurePaginationContainer(tableKey, tableBody) {
+  const containerId = `pagination-${tableKey}`;
+  let container = document.getElementById(containerId);
+  if (container) return container;
+
+  container = document.createElement('div');
+  container.id = containerId;
+  container.className = 'pagination-row';
+  const table = tableBody.closest('table');
+  if (table && table.parentNode) {
+    table.parentNode.insertBefore(container, table.nextSibling);
+  }
+  return container;
+}
+
+function applyTablePagination(tableKey, tableBody) {
+  const state = getPaginationState(tableKey);
+  const activeRows = getActiveRows(tableBody);
+  const totalRows = activeRows.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / state.pageSize));
+  if (state.page > totalPages) state.page = totalPages;
+  if (state.page < 1) state.page = 1;
+
+  const startIndex = (state.page - 1) * state.pageSize;
+  const endIndex = startIndex + state.pageSize;
+
+  activeRows.forEach((row, index) => {
+    row.style.display = index >= startIndex && index < endIndex ? '' : 'none';
+  });
+
+  Array.from(tableBody.querySelectorAll('tr')).forEach((row) => {
+    if (row.dataset.filteredOut === '1') {
+      row.style.display = 'none';
+    }
+  });
+
+  const container = ensurePaginationContainer(tableKey, tableBody);
+  if (!container) return;
+  const pageOptions = Array.from({ length: totalPages }, (_, i) => `<option value="${i + 1}" ${i + 1 === state.page ? 'selected' : ''}>${i + 1}</option>`).join('');
+  container.innerHTML = `
+    <span>Rows:</span>
+    <select data-action="size">
+      <option value="10" ${state.pageSize === 10 ? 'selected' : ''}>10</option>
+      <option value="25" ${state.pageSize === 25 ? 'selected' : ''}>25</option>
+      <option value="50" ${state.pageSize === 50 ? 'selected' : ''}>50</option>
+    </select>
+    <button type="button" data-action="prev" ${state.page <= 1 ? 'disabled' : ''}>Prev</button>
+    <span>Page</span>
+    <select data-action="page">${pageOptions}</select>
+    <span>of ${totalPages}</span>
+    <button type="button" data-action="next" ${state.page >= totalPages ? 'disabled' : ''}>Next</button>
+    <span>(${totalRows} records)</span>
+  `;
+
+  container.querySelector('[data-action="size"]').addEventListener('change', (e) => {
+    state.pageSize = Number(e.target.value) || DEFAULT_PAGE_SIZE;
+    state.page = 1;
+    applyTablePagination(tableKey, tableBody);
+  });
+
+  container.querySelector('[data-action="page"]').addEventListener('change', (e) => {
+    state.page = Number(e.target.value) || 1;
+    applyTablePagination(tableKey, tableBody);
+  });
+
+  container.querySelector('[data-action="prev"]').addEventListener('click', () => {
+    if (state.page > 1) {
+      state.page -= 1;
+      applyTablePagination(tableKey, tableBody);
+    }
+  });
+
+  container.querySelector('[data-action="next"]').addEventListener('click', () => {
+    if (state.page < totalPages) {
+      state.page += 1;
+      applyTablePagination(tableKey, tableBody);
+    }
+  });
+}
+
 async function loadUsers() {
-  if (!currentUser || currentUser.role !== 'admin') return;
+  if (!isAdminLike(currentUser)) return;
   const rows = await window.api.listUsers({ actor: currentUser });
   usersTable.innerHTML = '';
   rows.forEach((row) => {
+    const isProtectedUser = row.role === 'super_admin' || row.username === 'master';
     const tr = document.createElement('tr');
     let privilegesDisplay = '';
     let privilegesAttr = '';
@@ -331,23 +564,34 @@ async function loadUsers() {
       <td>${row.active ? 'Yes' : 'No'}</td>
       <td>${privilegesDisplay}</td>
       <td class="actions">
-        <button type="button" data-action="edit" data-id="${row.id}" data-username="${row.username}" data-active="${row.active}" data-role="${row.role}" data-privileges="${privilegesAttr}">Edit</button>
+        ${isProtectedUser
+    ? '<span>Protected account</span>'
+    : `<button type="button" data-action="edit" data-id="${row.id}" data-username="${row.username}" data-active="${row.active}" data-role="${row.role}" data-privileges="${privilegesAttr}">Edit</button>
         <button type="button" data-action="toggle" data-id="${row.id}" data-active="${row.active}" data-role="${row.role}" data-privileges="${privilegesAttr}">${row.active ? 'Disable' : 'Enable'}</button>
         <button type="button" data-action="reset" data-id="${row.id}">Reset Password</button>
-        <button type="button" data-action="delete" data-id="${row.id}">Delete</button>
+        <button type="button" data-action="delete" data-id="${row.id}">Delete</button>`}
       </td>
     `;
     usersTable.appendChild(tr);
   });
+  setTablePage('users', 1);
+  applyTablePagination('users', usersTable);
 }
 
 async function loadClinicSettings() {
-  if (!currentUser || currentUser.role !== 'admin') return;
+  if (!isAdminLike(currentUser)) return;
   const settings = await window.api.getClinicSettings({ actor: currentUser });
   if (!settings) return;
   clinicForm.clinic_name.value = settings.clinic_name || '';
   clinicForm.clinic_phone.value = settings.clinic_phone || '';
   clinicForm.clinic_address.value = settings.clinic_address || '';
+  clinicForm.clinic_email.value = settings.clinic_email || '';
+  clinicForm.clinic_website.value = settings.clinic_website || '';
+  clinicForm.clinic_city.value = settings.clinic_city || '';
+  clinicForm.clinic_state.value = settings.clinic_state || '';
+  clinicForm.clinic_pincode.value = settings.clinic_pincode || '';
+  clinicForm.clinic_working_hours.value = settings.clinic_working_hours || '';
+  clinicForm.clinic_registration_no.value = settings.clinic_registration_no || '';
 }
 
 async function loadPatientOptions() {
@@ -388,7 +632,11 @@ async function loadVisits() {
     const tokenDisplay = row.token_number 
       ? String(row.token_number).padStart(3, '0')
       : '-';
-    const tr = document.createElement('tr');
+     const tr = document.createElement('tr');
+     const visitActions = isAdminLike(currentUser)
+      ? `<button type="button" data-action="edit-visit" data-id="${row.id}">Edit</button>
+         <button type="button" data-action="delete-visit" data-id="${row.id}">Delete</button>`
+      : '';
     tr.innerHTML = `
       <td>${row.visit_number || ''}</td>
       <td>${row.case_id || ''}</td>
@@ -399,10 +647,58 @@ async function loadVisits() {
       <td>${row.chief_complaint || ''}</td>
       <td>${row.diagnosis || ''}</td>
       <td>${row.treatment_plan || ''}</td>
+      <td>${visitActions}</td>
     `;
+    tr.dataset.id = String(row.id || '');
+    tr.dataset.patientId = String(row.patient_id || '');
+    tr.dataset.doctorId = String(row.doctor_id || '');
+    tr.dataset.caseId = row.case_id || '';
+    tr.dataset.visitDate = row.visit_date || '';
+    tr.dataset.chiefComplaint = row.chief_complaint || '';
+    tr.dataset.diagnosis = row.diagnosis || '';
+    tr.dataset.treatmentPlan = row.treatment_plan || '';
+    tr.dataset.notes = row.notes || '';
+    tr.dataset.appointmentId = String(row.appointment_id || '');
+    tr.dataset.tokenNumber = String(row.token_number || '');
+    tr.dataset.isWalkIn = String(row.is_walk_in || 0);
     visitsTableBody.appendChild(tr);
   });
+  applyVisitFilter();
+  setTablePage('visits', 1);
+  applyTablePagination('visits', visitsTableBody);
   if (statVisits) statVisits.textContent = `${rows.length} records`;
+}
+
+function applyVisitFilter() {
+  const query = (visitFilterInput ? visitFilterInput.value : '').trim().toLowerCase();
+  Array.from(visitsTableBody.querySelectorAll('tr')).forEach((tr) => {
+    if (!query) {
+      tr.dataset.filteredOut = '0';
+    } else {
+      const text = tr.textContent.toLowerCase();
+      tr.dataset.filteredOut = text.includes(query) ? '0' : '1';
+    }
+  });
+}
+
+function resetVisitForm() {
+  visitForm.reset();
+  if (visitEditIdInput) visitEditIdInput.value = '';
+  const visitSubmitBtn = document.getElementById('visitSubmitBtn');
+  const visitCancelEditBtnEl = document.getElementById('visitCancelEditBtn');
+  if (visitSubmitBtn) visitSubmitBtn.textContent = 'Create Visit';
+  if (visitCancelEditBtnEl) visitCancelEditBtnEl.classList.add('hidden');
+  const today = new Date().toISOString().split('T')[0];
+  if (visitDateInput) visitDateInput.value = today;
+  if (appointmentInfoDiv) appointmentInfoDiv.classList.add('hidden');
+  if (visitTokenNumberInput) { visitTokenNumberInput.value = ''; visitTokenNumberInput.placeholder = 'Auto-generated'; }
+  if (visitAppointmentIdInput) visitAppointmentIdInput.value = '';
+  if (visitIsWalkInInput) visitIsWalkInInput.value = '0';
+  if (visitDoctorSelect) visitDoctorSelect.disabled = false;
+  if (visitPhoneSearchStatus) visitPhoneSearchStatus.textContent = '';
+  if (visitStatusEl) visitStatusEl.textContent = '';
+  if (visitCaseSelect) visitCaseSelect.innerHTML = '<option value="">Select existing case</option>';
+  if (visitCaseInput) visitCaseInput.value = '';
 }
 
 async function loadVisitOptions() {
@@ -429,6 +725,22 @@ async function loadVisitOptions() {
   });
 }
 
+function normalizeCaseId(value) {
+  return String(value || '').trim();
+}
+
+async function generateCaseId() {
+  const result = await window.api.generateCaseId({ actor: currentUser || null });
+  return result && result.ok ? result.case_id : '';
+}
+
+function resetTreatmentForm() {
+  treatmentForm.reset();
+  if (treatmentIdInput) treatmentIdInput.value = '';
+  if (treatmentSubmitBtn) treatmentSubmitBtn.textContent = 'Save Treatment';
+  if (treatmentCancelEditBtn) treatmentCancelEditBtn.classList.add('hidden');
+}
+
 async function loadTreatments() {
   const rows = await window.api.listTreatments({ actor: currentUser || null });
   treatmentsTableBody.innerHTML = '';
@@ -436,13 +748,30 @@ async function loadTreatments() {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>${row.procedure_name}</td>
+      <td>${row.case_id || ''}</td>
       <td>${row.tooth || ''}</td>
       <td>${row.cost || ''}</td>
       <td>${row.visit_date}</td>
       <td>${row.patient_code} ${row.first_name} ${row.last_name}</td>
+      <td>
+        <button type="button"
+          data-action="edit-treatment"
+          data-id="${row.id}"
+          data-visit-id="${row.visit_id || ''}"
+          data-patient-id="${row.patient_id || ''}"
+          data-case-id="${row.case_id || ''}"
+          data-procedure-name="${row.procedure_name || ''}"
+          data-tooth="${row.tooth || ''}"
+          data-cost="${row.cost || ''}"
+          data-notes="${row.notes || ''}">
+          Edit
+        </button>
+      </td>
     `;
     treatmentsTableBody.appendChild(tr);
   });
+  setTablePage('treatments', 1);
+  applyTablePagination('treatments', treatmentsTableBody);
   if (statTreatments) statTreatments.textContent = `${rows.length} records`;
 }
 
@@ -493,6 +822,8 @@ async function loadAppointments(dateFilter = null) {
     `;
     appointmentsTableBody.appendChild(tr);
   });
+  setTablePage('appointments', 1);
+  applyTablePagination('appointments', appointmentsTableBody);
   if (statAppointments) statAppointments.textContent = `${rows.length} records`;
 }
 
@@ -511,6 +842,8 @@ async function loadDoctors() {
       `;
       doctorsTableBody.appendChild(tr);
     });
+    setTablePage('doctors', 1);
+    applyTablePagination('doctors', doctorsTableBody);
     if (statDoctors) statDoctors.textContent = `${rows.length} records`;
   } catch (err) {
     doctorsTableBody.innerHTML = '<tr><td colspan="5">Unable to load doctors.</td></tr>';
@@ -576,6 +909,8 @@ async function loadInvoices() {
     option.textContent = `${row.invoice_date} - ${row.patient_code} ${row.first_name} ${row.last_name}`;
     invoicePrintSelect.appendChild(option);
   });
+  setTablePage('invoices', 1);
+  applyTablePagination('invoices', invoicesTableBody);
   if (statInvoices) statInvoices.textContent = `${rows.length} invoices`;
 }
 
@@ -614,6 +949,8 @@ async function loadInvoiceItems() {
     `;
     invoiceItemsTableBody.appendChild(tr);
   });
+  setTablePage('invoice-items', 1);
+  applyTablePagination('invoice-items', invoiceItemsTableBody);
 }
 
 async function loadPayments() {
@@ -630,6 +967,8 @@ async function loadPayments() {
     `;
     paymentsTableBody.appendChild(tr);
   });
+  setTablePage('payments', 1);
+  applyTablePagination('payments', paymentsTableBody);
 }
 
 async function loadPrescriptions() {
@@ -654,6 +993,8 @@ async function loadPrescriptions() {
     option.textContent = `${row.prescribed_date} - ${row.patient_code} ${row.first_name} ${row.last_name}`;
     prescriptionPrintSelect.appendChild(option);
   });
+  setTablePage('prescriptions', 1);
+  applyTablePagination('prescriptions', prescriptionsTableBody);
   if (statPrescriptions) statPrescriptions.textContent = `${rows.length} records`;
 }
 
@@ -688,6 +1029,8 @@ async function loadPrescriptionItems() {
     `;
     prescriptionItemsTableBody.appendChild(tr);
   });
+  setTablePage('prescription-items', 1);
+  applyTablePagination('prescription-items', prescriptionItemsTableBody);
 }
 
 form.addEventListener('submit', async (e) => {
@@ -721,12 +1064,15 @@ loginForm.addEventListener('submit', async (e) => {
     currentUser = result.user;
     loginStatus.textContent = '';
     showApp();
-    setAdminVisibility(currentUser.role === 'admin');
+    setAdminVisibility(isAdminLike(currentUser));
     applyPrivileges(currentUser);
+    setMasterVisibility(isAdminLike(currentUser));
+    if (isMasterUser(currentUser)) {
+      await loadSqlTables();
+    }
     await loadUsers();
     await loadClinicSettings();
     await loadAllData();
-    await loadWhatsAppDebug();
   } else {
     loginStatus.textContent = 'Invalid username or password.';
   }
@@ -744,8 +1090,89 @@ logoutBtn.addEventListener('click', () => {
     window.api.logout(currentUser);
   }
   currentUser = null;
+  setMasterVisibility(false);
+  clearSqlResult();
+  if (sqlStatus) sqlStatus.textContent = '';
   showLogin();
 });
+
+if (backupCreateBtn) {
+  backupCreateBtn.addEventListener('click', async () => {
+    if (!isAdminLike(currentUser)) return;
+    backupRecoveryStatus.textContent = 'Creating backup...';
+    const result = await window.api.createBackup({ actor: currentUser });
+    if (result.ok) {
+      backupRecoveryStatus.textContent = `Backup created: ${result.fileName}`;
+    } else {
+      backupRecoveryStatus.textContent = result.error || 'Failed to create backup.';
+    }
+  });
+}
+
+if (backupRestoreBtn) {
+  backupRestoreBtn.addEventListener('click', async () => {
+    if (!isMasterUser(currentUser)) return;
+    const proceed = window.confirm('Restore from backup? Current data will be replaced.');
+    if (!proceed) return;
+    backupRecoveryStatus.textContent = 'Restoring backup...';
+    const result = await window.api.restoreBackup({ actor: currentUser });
+    if (result.canceled) {
+      backupRecoveryStatus.textContent = 'Restore canceled.';
+      return;
+    }
+    if (result.ok) {
+      backupRecoveryStatus.textContent = 'Backup restored successfully.';
+      await loadAllData();
+      return;
+    }
+    backupRecoveryStatus.textContent = result.error || 'Failed to restore backup.';
+  });
+}
+
+if (sqlLoadTablesBtn) {
+  sqlLoadTablesBtn.addEventListener('click', async () => {
+    if (!isMasterUser(currentUser)) return;
+    if (sqlStatus) sqlStatus.textContent = 'Loading tables...';
+    await loadSqlTables();
+  });
+}
+
+if (sqlPreviewTableBtn) {
+  sqlPreviewTableBtn.addEventListener('click', async () => {
+    if (!isMasterUser(currentUser)) return;
+    const tableName = sqlTableSelect ? sqlTableSelect.value : '';
+    if (!tableName) {
+      if (sqlStatus) sqlStatus.textContent = 'Select a table first.';
+      return;
+    }
+    if (sqlEditor) {
+      sqlEditor.value = `SELECT * FROM ${quoteIdentifier(tableName)} LIMIT 100;`;
+    }
+    if (sqlStatus) sqlStatus.textContent = `Prepared preview query for ${tableName}.`;
+  });
+}
+
+if (sqlRunBtn) {
+  sqlRunBtn.addEventListener('click', async () => {
+    if (!isMasterUser(currentUser)) return;
+    const sql = sqlEditor ? sqlEditor.value.trim() : '';
+    if (!sql) {
+      if (sqlStatus) sqlStatus.textContent = 'Enter SQL statement.';
+      return;
+    }
+    if (sqlStatus) sqlStatus.textContent = 'Running SQL...';
+    const response = await window.api.executeSql({ actor: currentUser, sql });
+    if (!response.ok) {
+      if (sqlStatus) sqlStatus.textContent = response.error || 'SQL execution failed.';
+      clearSqlResult();
+      return;
+    }
+    renderSqlResult(response.result);
+    if (sqlStatus) sqlStatus.textContent = 'SQL executed successfully.';
+    await loadSqlTables();
+    await loadAllData();
+  });
+}
 
 changePasswordBtn.addEventListener('click', () => {
   changePasswordCard.classList.toggle('hidden');
@@ -773,6 +1200,10 @@ userForm.addEventListener('submit', async (e) => {
   userStatus.textContent = 'Saving...';
   const formData = new FormData(userForm);
   const data = Object.fromEntries(formData.entries());
+  if (String(data.username || '').trim().toLowerCase() === 'master') {
+    userStatus.textContent = 'Username "master" is reserved.';
+    return;
+  }
   let privileges = formData.getAll('privileges').map((p) => p.trim()).filter(Boolean);
   
   if (data.role === 'admin') {
@@ -976,23 +1407,6 @@ if (auditForm) {
   });
 }
 
-if (whatsappTestForm) {
-  whatsappTestForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!currentUser) return;
-    whatsappTestStatus.textContent = 'Sending...';
-    const data = Object.fromEntries(new FormData(whatsappTestForm).entries());
-    data.actor_id = currentUser ? currentUser.id : null;
-    data.actor_username = currentUser ? currentUser.username : null;
-    const result = await window.api.testWhatsApp(data);
-    if (result.ok) {
-      whatsappTestStatus.textContent = `Sent (${result.status})`;
-    } else {
-      whatsappTestStatus.textContent = result.error || `Failed (${result.status || ''})`;
-    }
-  });
-}
-
 if (clinicForm) {
   clinicForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1003,12 +1417,6 @@ if (clinicForm) {
     const result = await window.api.updateClinicSettings(data);
     clinicStatus.textContent = result.ok ? 'Saved.' : (result.error || 'Failed.');
   });
-}
-
-async function loadWhatsAppDebug() {
-  if (!whatsappDebug) return;
-  const status = await window.api.debugWhatsApp();
-  whatsappDebug.textContent = `Token loaded: ${status.tokenLoaded ? 'Yes' : 'No'} | Phone ID loaded: ${status.phoneNumberIdLoaded ? 'Yes' : 'No'} | Template: ${status.templateName || 'n/a'} (${status.templateLang || 'n/a'})`;
 }
 
 doctorForm.addEventListener('submit', async (e) => {
@@ -1212,15 +1620,14 @@ visitPatientSelect.addEventListener('change', async () => {
   if (patientId) {
     await loadCaseOptionsForPatient(patientId);
   } else {
-    const visitCaseSelect = document.getElementById('visitCase');
     if (visitCaseSelect) {
-      visitCaseSelect.innerHTML = '<option value="">New Case</option>';
+      visitCaseSelect.innerHTML = '<option value="">Select existing case</option>';
     }
+    if (visitCaseInput) visitCaseInput.value = '';
   }
 });
 
 async function loadCaseOptionsForPatient(patientId) {
-  const visitCaseSelect = document.getElementById('visitCase');
   if (!visitCaseSelect) return;
   
   const visits = await window.api.getVisitsByPatient(patientId, { actor: currentUser || null });
@@ -1232,12 +1639,46 @@ async function loadCaseOptionsForPatient(patientId) {
     }
   });
   
-  visitCaseSelect.innerHTML = '<option value="">New Case</option>';
+  visitCaseSelect.innerHTML = '<option value="">Select existing case</option>';
   uniqueCases.forEach((caseId) => {
     const option = document.createElement('option');
     option.value = caseId;
     option.textContent = caseId;
     visitCaseSelect.appendChild(option);
+  });
+}
+
+if (visitCaseSelect) {
+  visitCaseSelect.addEventListener('change', () => {
+    if (visitCaseSelect.value && visitCaseInput) {
+      visitCaseInput.value = visitCaseSelect.value;
+    }
+  });
+}
+
+if (visitCaseInput) {
+  visitCaseInput.addEventListener('input', () => {
+    if (!visitCaseSelect) return;
+    const current = normalizeCaseId(visitCaseInput.value);
+    if (!current) {
+      visitCaseSelect.value = '';
+      return;
+    }
+    const matching = Array.from(visitCaseSelect.options).find((option) => option.value === current);
+    visitCaseSelect.value = matching ? current : '';
+  });
+}
+
+if (visitGenerateCaseBtn) {
+  visitGenerateCaseBtn.addEventListener('click', async () => {
+    const generatedCaseId = await generateCaseId();
+    if (!generatedCaseId) {
+      visitStatusEl.textContent = 'Unable to generate case ID.';
+      return;
+    }
+    if (visitCaseInput) visitCaseInput.value = generatedCaseId;
+    if (visitCaseSelect) visitCaseSelect.value = '';
+    visitStatusEl.textContent = `Generated case ID: ${generatedCaseId}`;
   });
 }
 
@@ -1321,6 +1762,89 @@ if (appointmentClearFilterBtn) {
   appointmentClearFilterBtn.addEventListener('click', async () => {
     appointmentFilterDate.value = '';
     await loadAppointments(null);
+  });
+}
+
+if (visitFilterBtn) {
+  visitFilterBtn.addEventListener('click', () => {
+    applyVisitFilter();
+    setTablePage('visits', 1);
+    applyTablePagination('visits', visitsTableBody);
+  });
+}
+
+if (visitFilterInput) {
+  visitFilterInput.addEventListener('keyup', (e) => {
+    if (e.key === 'Enter') {
+      applyVisitFilter();
+      setTablePage('visits', 1);
+      applyTablePagination('visits', visitsTableBody);
+    }
+  });
+}
+
+if (visitClearFilterBtn) {
+  visitClearFilterBtn.addEventListener('click', () => {
+    if (visitFilterInput) visitFilterInput.value = '';
+    applyVisitFilter();
+    setTablePage('visits', 1);
+    applyTablePagination('visits', visitsTableBody);
+  });
+}
+
+visitsTableBody.addEventListener('click', async (e) => {
+  const target = e.target;
+  if (!(target instanceof HTMLElement)) return;
+  const action = target.getAttribute('data-action');
+  if (!action) return;
+  const tr = target.closest('tr');
+  if (!tr) return;
+  const id = Number(target.getAttribute('data-id'));
+  if (!id) return;
+
+  if (action === 'delete-visit') {
+    if (!isAdminLike(currentUser)) return;
+    if (!confirm(`Delete visit #${id}? This will also remove associated treatments.`)) return;
+    const result = await window.api.deleteVisit(id, { actor: currentUser });
+    if (result.ok) {
+      await loadVisits();
+      await loadVisitOptions();
+    } else {
+      alert(result.error || 'Failed to delete visit.');
+    }
+    return;
+  }
+
+  if (action === 'edit-visit') {
+    if (!isAdminLike(currentUser)) return;
+    if (visitEditIdInput) visitEditIdInput.value = String(id);
+    if (visitPatientSelect) visitPatientSelect.value = tr.dataset.patientId || '';
+    if (visitPatientSelect) visitPatientSelect.dispatchEvent(new Event('change'));
+    if (visitDateInput) visitDateInput.value = tr.dataset.visitDate || '';
+    if (visitCaseInput) visitCaseInput.value = tr.dataset.caseId || '';
+    if (visitDoctorSelect) visitDoctorSelect.value = tr.dataset.doctorId || '';
+    const visitChiefComplaintInput = visitForm.querySelector('[name="chief_complaint"]');
+    const visitDiagnosisInput = visitForm.querySelector('[name="diagnosis"]');
+    const visitTreatmentPlanInput = visitForm.querySelector('[name="treatment_plan"]');
+    const visitNotesInput = visitForm.querySelector('[name="notes"]');
+    if (visitChiefComplaintInput) visitChiefComplaintInput.value = tr.dataset.chiefComplaint || '';
+    if (visitDiagnosisInput) visitDiagnosisInput.value = tr.dataset.diagnosis || '';
+    if (visitTreatmentPlanInput) visitTreatmentPlanInput.value = tr.dataset.treatmentPlan || '';
+    if (visitNotesInput) visitNotesInput.value = tr.dataset.notes || '';
+    const visitSubmitBtn = document.getElementById('visitSubmitBtn');
+    const visitCancelEditBtnEl = document.getElementById('visitCancelEditBtn');
+    if (visitSubmitBtn) visitSubmitBtn.textContent = 'Update Visit';
+    if (visitCancelEditBtnEl) visitCancelEditBtnEl.classList.remove('hidden');
+    if (visitStatusEl) visitStatusEl.textContent = `Editing visit #${id}`;
+    const visitsSection = document.getElementById('visits');
+    if (visitsSection) visitsSection.scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+});
+
+if (visitCancelEditBtn) {
+  visitCancelEditBtn.addEventListener('click', () => {
+    resetVisitForm();
   });
 }
 
@@ -1423,10 +1947,32 @@ visitForm.addEventListener('submit', async (e) => {
   data.actor = currentUser || null;
   data.actor_id = currentUser ? currentUser.id : null;
   data.actor_username = currentUser ? currentUser.username : null;
+
+  const editId = visitEditIdInput && visitEditIdInput.value ? Number(visitEditIdInput.value) : null;
+
+  if (editId) {
+    // Update mode
+    const result = await window.api.updateVisit(editId, data);
+    if (result.ok) {
+      resetVisitForm();
+      visitStatusEl.textContent = 'Visit updated.';
+      await loadVisits();
+      await loadVisitOptions();
+    } else {
+      visitStatusEl.textContent = result.error || 'Failed to update visit.';
+    }
+    return;
+  }
   
   data.appointment_id = data.appointment_id ? Number(data.appointment_id) : null;
   data.is_walk_in = data.is_walk_in === '1' ? 1 : 0;
   data.token_number = visitTokenNumberInput.value;
+  data.case_id = normalizeCaseId(data.case_id);
+
+  if (!data.case_id) {
+    visitStatusEl.textContent = 'Case number is required. Select existing, enter manually, or generate one.';
+    return;
+  }
   
   const result = await window.api.addVisit(data);
 
@@ -1441,10 +1987,10 @@ if (result.ok) {
     visitIsWalkInInput.value = '0';
     visitDoctorSelect.disabled = false;
     visitPhoneSearchStatus.textContent = '';
-    const visitCaseSelect = document.getElementById('visitCase');
     if (visitCaseSelect) {
-      visitCaseSelect.innerHTML = '<option value="">New Case</option>';
+      visitCaseSelect.innerHTML = '<option value="">Select existing case</option>';
     }
+    if (visitCaseInput) visitCaseInput.value = '';
     const message = result.visit_number 
       ? `Visit created! Visit ID: ${result.visit_number}, Case: ${result.case_id || 'New'}, Token: ${String(result.token_number || '').padStart(3, '0')}`
       : 'Visit created successfully!';
@@ -1462,18 +2008,61 @@ treatmentForm.addEventListener('submit', async (e) => {
   treatmentStatusEl.textContent = 'Saving...';
 
   const data = Object.fromEntries(new FormData(treatmentForm).entries());
+  const treatmentId = treatmentIdInput && treatmentIdInput.value ? Number(treatmentIdInput.value) : null;
+  data.visit_id = data.visit_id ? Number(data.visit_id) : null;
   data.actor = currentUser || null;
   data.actor_id = currentUser ? currentUser.id : null;
   data.actor_username = currentUser ? currentUser.username : null;
-  const result = await window.api.addTreatment(data);
+
+  if (!data.visit_id) {
+    treatmentStatusEl.textContent = 'Visit is required to save treatment.';
+    return;
+  }
+
+  const result = treatmentId
+    ? await window.api.updateTreatment(treatmentId, data)
+    : await window.api.addTreatment(data);
 
   if (result.ok) {
-    treatmentForm.reset();
-    treatmentStatusEl.textContent = 'Saved.';
+    resetTreatmentForm();
+    treatmentStatusEl.textContent = treatmentId ? 'Treatment updated.' : 'Saved.';
     await loadTreatments();
   } else {
-    treatmentStatusEl.textContent = 'Failed to save.';
+    treatmentStatusEl.textContent = result?.error || 'Failed to save.';
   }
+});
+
+if (treatmentCancelEditBtn) {
+  treatmentCancelEditBtn.addEventListener('click', () => {
+    resetTreatmentForm();
+    treatmentStatusEl.textContent = 'Edit cancelled.';
+  });
+}
+
+treatmentsTableBody.addEventListener('click', async (e) => {
+  const target = e.target;
+  if (!(target instanceof HTMLElement)) return;
+  if (target.getAttribute('data-action') !== 'edit-treatment') return;
+
+  const treatmentId = Number(target.getAttribute('data-id'));
+  const visitId = target.getAttribute('data-visit-id') || '';
+  const procedureName = target.getAttribute('data-procedure-name') || '';
+  const tooth = target.getAttribute('data-tooth') || '';
+  const cost = target.getAttribute('data-cost') || '';
+  const notes = target.getAttribute('data-notes') || '';
+
+  if (!treatmentId) return;
+
+  if (treatmentIdInput) treatmentIdInput.value = String(treatmentId);
+  treatmentVisitSelect.value = visitId;
+  treatmentForm.procedure_name.value = procedureName;
+  treatmentForm.tooth.value = tooth;
+  treatmentForm.cost.value = cost;
+  treatmentForm.notes.value = notes;
+
+  if (treatmentSubmitBtn) treatmentSubmitBtn.textContent = 'Update Treatment';
+  if (treatmentCancelEditBtn) treatmentCancelEditBtn.classList.remove('hidden');
+  treatmentStatusEl.textContent = `Editing treatment ${treatmentId}.`;
 });
 
 prescriptionPatientSelect.addEventListener('change', async () => {
@@ -1618,13 +2207,121 @@ prescriptionItemForm.addEventListener('submit', async (e) => {
   }
 });
 
+function escapeAttr(value) {
+  return String(value || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function renderSummaryPreviewEditor(data) {
+  if (!summaryPreviewEditor) return;
+  const treatments = Array.isArray(data.treatments) ? data.treatments : [];
+  const rows = treatments.map((row, index) => `
+    <tr>
+      <td><input type="date" data-row="${index}" data-field="date" value="${escapeAttr(row.date)}" /></td>
+      <td><input type="text" data-row="${index}" data-field="procedure" value="${escapeAttr(row.procedure)}" /></td>
+      <td><input type="text" data-row="${index}" data-field="tooth" value="${escapeAttr(row.tooth)}" /></td>
+      <td><input type="text" data-row="${index}" data-field="notes" value="${escapeAttr(row.notes)}" /></td>
+      <td><input type="number" step="0.01" data-row="${index}" data-field="cost" value="${escapeAttr(row.cost)}" /></td>
+      <td><button type="button" data-action="delete-summary-row" data-row="${index}">Delete</button></td>
+    </tr>
+  `).join('');
+
+  summaryPreviewEditor.innerHTML = `
+    <h3>Edit Summary Preview</h3>
+    <div class="summary-preview-grid">
+      <label>Patient Name<input type="text" id="sum_patient_name" value="${escapeAttr(data.patient_name)}" /></label>
+      <label>Age<input type="text" id="sum_age" value="${escapeAttr(data.age)}" /></label>
+      <label>Sex<input type="text" id="sum_sex" value="${escapeAttr(data.sex)}" /></label>
+      <label>Address<input type="text" id="sum_address" value="${escapeAttr(data.address)}" /></label>
+      <label>Case Record No.<input type="text" id="sum_case_record_no" value="${escapeAttr(data.case_record_no)}" /></label>
+      <label class="full">Notes<textarea id="sum_notes" rows="3">${escapeAttr(data.notes)}</textarea></label>
+      <label>Doctor Name<input type="text" id="sum_doctor_name" value="${escapeAttr(data.doctor_name)}" /></label>
+      <label class="full">Chief Complaint<input type="text" id="sum_chief_complaint" value="${escapeAttr(data.chief_complaint)}" /></label>
+      <label class="full">Medical History<input type="text" id="sum_medical_history" value="${escapeAttr(data.medical_history)}" /></label>
+      <label class="full">Intra Oral Examination<input type="text" id="sum_intra_oral_examination" value="${escapeAttr(data.intra_oral_examination)}" /></label>
+      <label class="full">Diagnosis<input type="text" id="sum_diagnosis" value="${escapeAttr(data.diagnosis)}" /></label>
+      <label class="full">Treatment Plan<input type="text" id="sum_treatment_plan" value="${escapeAttr(data.treatment_plan)}" /></label>
+      <div class="full">
+        <h4>Treatment Rows</h4>
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Procedure</th><th>Tooth</th><th>Notes</th><th>Cost</th><th>Action</th></tr>
+          </thead>
+          <tbody id="summaryTreatmentRows">${rows}</tbody>
+        </table>
+        <button type="button" id="summaryAddRowBtn">+ Add Row</button>
+      </div>
+    </div>
+  `;
+  summaryPreviewEditor.classList.remove('hidden');
+}
+
+function collectSummaryPreviewEditorData(type) {
+  const rows = Array.from((summaryPreviewEditor || document).querySelectorAll('#summaryTreatmentRows tr')).map((row) => ({
+    date: (row.querySelector('[data-field="date"]') || {}).value || '',
+    procedure: (row.querySelector('[data-field="procedure"]') || {}).value || '',
+    tooth: (row.querySelector('[data-field="tooth"]') || {}).value || '',
+    notes: (row.querySelector('[data-field="notes"]') || {}).value || '',
+    cost: (row.querySelector('[data-field="cost"]') || {}).value || ''
+  }));
+
+  return {
+    summary_type: type,
+    patient_name: (document.getElementById('sum_patient_name') || {}).value || '',
+    age: (document.getElementById('sum_age') || {}).value || '',
+    sex: (document.getElementById('sum_sex') || {}).value || '',
+    address: (document.getElementById('sum_address') || {}).value || '',
+    case_record_no: (document.getElementById('sum_case_record_no') || {}).value || '',
+    notes: (document.getElementById('sum_notes') || {}).value || '',
+    doctor_name: (document.getElementById('sum_doctor_name') || {}).value || '',
+    chief_complaint: (document.getElementById('sum_chief_complaint') || {}).value || '',
+    medical_history: (document.getElementById('sum_medical_history') || {}).value || '',
+    intra_oral_examination: (document.getElementById('sum_intra_oral_examination') || {}).value || '',
+    diagnosis: (document.getElementById('sum_diagnosis') || {}).value || '',
+    treatment_plan: (document.getElementById('sum_treatment_plan') || {}).value || '',
+    visit_date: type === 'visit' ? ((summaryVisitSelect && summaryVisitSelect.selectedOptions[0] && summaryVisitSelect.selectedOptions[0].textContent || '').split(' - ')[0] || '') : '',
+    treatments: rows,
+    actor: currentUser || null
+  };
+}
+
 if (summaryForm && summaryPatientSelect && summaryCaseSelect && summaryVisitSelect && summaryTypeSelect) {
   const caseSelectLabel = document.getElementById('caseSelectLabel');
   const visitSelectLabel = document.getElementById('visitSelectLabel');
 
+  if (summaryPreviewEditor) {
+    summaryPreviewEditor.addEventListener('click', (e) => {
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target.id === 'summaryAddRowBtn') {
+        const tbody = document.getElementById('summaryTreatmentRows');
+        if (!tbody) return;
+        const index = tbody.querySelectorAll('tr').length;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><input type="date" data-row="${index}" data-field="date" value="" /></td>
+          <td><input type="text" data-row="${index}" data-field="procedure" value="" /></td>
+          <td><input type="text" data-row="${index}" data-field="tooth" value="" /></td>
+          <td><input type="text" data-row="${index}" data-field="notes" value="" /></td>
+          <td><input type="number" step="0.01" data-row="${index}" data-field="cost" value="" /></td>
+          <td><button type="button" data-action="delete-summary-row" data-row="${index}">Delete</button></td>
+        `;
+        tbody.appendChild(tr);
+      }
+      if (target.getAttribute('data-action') === 'delete-summary-row') {
+        const row = target.closest('tr');
+        if (row) row.remove();
+      }
+    });
+  }
+
   if (summaryPatientSelect) {
     summaryPatientSelect.addEventListener('change', async () => {
       const patientId = summaryPatientSelect.value;
+      if (summaryGenerateBtn) summaryGenerateBtn.disabled = true;
+      if (summaryPreviewEditor) {
+        summaryPreviewEditor.classList.add('hidden');
+        summaryPreviewEditor.innerHTML = '';
+      }
       if (!patientId) {
         summaryCaseSelect.innerHTML = '<option value="">Select patient first</option>';
         summaryVisitSelect.innerHTML = '<option value="">Select patient first</option>';
@@ -1634,7 +2331,7 @@ if (summaryForm && summaryPatientSelect && summaryCaseSelect && summaryVisitSele
       }
 
       const visits = await window.api.getVisitsByPatient(patientId, { actor: currentUser || null });
-      
+
       const uniqueCases = new Map();
       visits.forEach(v => {
         if (v.case_id) {
@@ -1665,6 +2362,11 @@ if (summaryForm && summaryPatientSelect && summaryCaseSelect && summaryVisitSele
   if (summaryTypeSelect) {
     summaryTypeSelect.addEventListener('change', () => {
       const type = summaryTypeSelect.value;
+      if (summaryGenerateBtn) summaryGenerateBtn.disabled = true;
+      if (summaryPreviewEditor) {
+        summaryPreviewEditor.classList.add('hidden');
+        summaryPreviewEditor.innerHTML = '';
+      }
       if (type === 'case') {
         caseSelectLabel.classList.remove('hidden');
         visitSelectLabel.classList.add('hidden');
@@ -1687,32 +2389,53 @@ if (summaryForm && summaryPatientSelect && summaryCaseSelect && summaryVisitSele
     e.preventDefault();
     const type = summaryTypeSelect ? summaryTypeSelect.value : 'case';
     const patientId = summaryPatientSelect ? summaryPatientSelect.value : '';
-    
+
     if (!patientId) {
       summaryStatus.textContent = 'Please select a patient.';
       return;
     }
-    
+
+    summaryStatus.textContent = 'Loading preview...';
+
     if (type === 'case') {
       const caseId = summaryCaseSelect.value;
       if (!caseId) {
         summaryStatus.textContent = 'Please select a case.';
         return;
       }
-      summaryStatus.textContent = 'Generating case summary PDF...';
-      const result = await window.api.generateCaseSummaryPdf(caseId, { actor: currentUser || null });
-      summaryStatus.textContent = result.ok ? 'PDF saved.' : (result.error || 'Failed to generate PDF.');
+      const result = await window.api.getCaseSummaryPreview(caseId, { actor: currentUser || null });
+      if (!result.ok) {
+        summaryStatus.textContent = result.error || 'Failed to load preview.';
+        return;
+      }
+      renderSummaryPreviewEditor(result.data || {});
     } else {
       const visitId = Number(summaryVisitSelect.value);
       if (!visitId) {
         summaryStatus.textContent = 'Please select a visit.';
         return;
       }
-      summaryStatus.textContent = 'Generating PDF...';
-      const result = await window.api.generateVisitSummaryPdf(visitId, { actor: currentUser || null });
-      summaryStatus.textContent = result.ok ? 'PDF saved.' : (result.error || 'Failed to generate PDF.');
+      const result = await window.api.getVisitSummaryPreview(visitId, { actor: currentUser || null });
+      if (!result.ok) {
+        summaryStatus.textContent = result.error || 'Failed to load preview.';
+        return;
+      }
+      renderSummaryPreviewEditor(result.data || {});
     }
+
+    if (summaryGenerateBtn) summaryGenerateBtn.disabled = false;
+    summaryStatus.textContent = 'Preview loaded. Edit as needed, then click Generate PDF.';
   });
+
+  if (summaryGenerateBtn) {
+    summaryGenerateBtn.addEventListener('click', async () => {
+      const type = summaryTypeSelect ? summaryTypeSelect.value : 'case';
+      const payload = collectSummaryPreviewEditorData(type);
+      summaryStatus.textContent = 'Generating PDF from preview...';
+      const result = await window.api.generateSummaryPdfFromPreview(payload);
+      summaryStatus.textContent = result.ok ? 'PDF saved.' : (result.error || 'Failed to generate PDF.');
+    });
+  }
 }
 
 showLogin();
@@ -1827,41 +2550,51 @@ document.querySelectorAll('.home-card').forEach(card => {
   });
 });
 
+async function safeLoad(name, fn) {
+  try {
+    await fn();
+  } catch (err) {
+    const msg = `loadAllData [${name}] failed: ${err && err.message ? err.message : err}`;
+    console.error(msg);
+    if (window.api && window.api.logError) window.api.logError(msg);
+  }
+}
+
 async function loadAllData() {
   const today = new Date().toISOString().split('T')[0];
   if (visitDateInput) {
     visitDateInput.value = today;
   }
   if (canAccessSection('patients')) {
-    await loadPatients();
-    await loadPatientOptions();
+    await safeLoad('loadPatients', loadPatients);
+    await safeLoad('loadPatientOptions', loadPatientOptions);
   }
   if (canAccessSection('visits')) {
-    await loadVisits();
-    await loadVisitOptions();
+    await safeLoad('loadVisits', loadVisits);
+    await safeLoad('loadVisitOptions', loadVisitOptions);
   }
-if (canAccessSection('treatments')) {
-    await loadTreatments();
+  if (canAccessSection('treatments')) {
+    await safeLoad('loadTreatments', loadTreatments);
   }
   if (canAccessSection('appointments')) {
-    await loadAppointments();
+    await safeLoad('loadAppointments', loadAppointments);
   }
   if (canAccessSection('billing')) {
-    await loadInvoices();
-    await loadInvoiceOptions();
-    await loadInvoiceItems();
-    await loadPayments();
+    await safeLoad('loadInvoices', loadInvoices);
+    await safeLoad('loadInvoiceOptions', loadInvoiceOptions);
+    await safeLoad('loadInvoiceItems', loadInvoiceItems);
+    await safeLoad('loadPayments', loadPayments);
   }
   if (canAccessSection('prescriptions')) {
-    await loadPrescriptions();
-    await loadPrescriptionOptions();
-    await loadPrescriptionItems();
+    await safeLoad('loadPrescriptions', loadPrescriptions);
+    await safeLoad('loadPrescriptionOptions', loadPrescriptionOptions);
+    await safeLoad('loadPrescriptionItems', loadPrescriptionItems);
   }
   if (canAccessSection('visits') || canAccessSection('appointments') || canAccessSection('doctors')) {
-    await loadDoctorOptions();
-    await loadDoctors();
+    await safeLoad('loadDoctorOptions', loadDoctorOptions);
+    await safeLoad('loadDoctors', loadDoctors);
   }
-  await loadCaseOptionsForSummary();
+  await safeLoad('loadCaseOptionsForSummary', loadCaseOptionsForSummary);
 }
 
 async function loadCaseOptionsForSummary() {

@@ -27,10 +27,14 @@ contextBridge.exposeInMainWorld('api', {
   listVisitsBasic: (payload) => ipcRenderer.invoke('visits:list-basic', payload),
   getVisitsByPatientId: (patientId, payload) => ipcRenderer.invoke('visits:by-patient', patientId, payload),
   addVisit: (payload) => ipcRenderer.invoke('visits:add', payload),
+  updateVisit: (id, payload) => ipcRenderer.invoke('visits:update', id, payload),
+  deleteVisit: (id, payload) => ipcRenderer.invoke('visits:delete', id, payload),
   getPatientTodayAppointment: (patientId, date, payload) => 
     ipcRenderer.invoke('visits:get-patient-appointment', patientId, date, payload),
   listTreatments: (payload) => ipcRenderer.invoke('treatments:list', payload),
   addTreatment: (payload) => ipcRenderer.invoke('treatments:add', payload),
+  updateTreatment: (id, payload) => ipcRenderer.invoke('treatments:update', id, payload),
+  generateCaseId: (payload) => ipcRenderer.invoke('cases:generate-id', payload),
   listAppointments: (payload) => ipcRenderer.invoke('appointments:list', payload),
   addAppointment: (payload) => ipcRenderer.invoke('appointments:add', payload),
   updateAppointmentStatus: (id, status, payload) =>
@@ -52,17 +56,20 @@ contextBridge.exposeInMainWorld('api', {
   printPrescription: (prescriptionId) =>
     ipcRenderer.invoke('prescriptions:print', prescriptionId),
   savePrescriptionPdf: (prescriptionId) =>
-    ipcRenderer.invoke('prescriptions:pdf', prescriptionId)
-  ,
-  testWhatsApp: (payload) => ipcRenderer.invoke('whatsapp:test', payload)
-  ,
-  debugWhatsApp: () => ipcRenderer.invoke('whatsapp:debug')
-  ,
+    ipcRenderer.invoke('prescriptions:pdf', prescriptionId),
   getClinicSettings: (payload) => ipcRenderer.invoke('clinic:get', payload),
   updateClinicSettings: (payload) => ipcRenderer.invoke('clinic:update', payload)
   ,
   sendAppointmentReminder: (payload) => ipcRenderer.invoke('whatsapp:appointment-reminder', payload),
+  getVisitSummaryPreview: (visitId, payload) => ipcRenderer.invoke('summary:preview', visitId, payload),
+  getCaseSummaryPreview: (caseId, payload) => ipcRenderer.invoke('summary:preview-by-case', caseId, payload),
+  generateSummaryPdfFromPreview: (payload) => ipcRenderer.invoke('summary:pdf-custom', payload),
   generateVisitSummaryPdf: (visitId, payload) => ipcRenderer.invoke('summary:pdf', visitId, payload),
   generateCaseSummaryPdf: (caseId, payload) => ipcRenderer.invoke('summary:pdf-by-case', caseId, payload),
-  getVisitsByPatient: (patientId, payload) => ipcRenderer.invoke('visits:by-patient', patientId, payload)
+  createBackup: (payload) => ipcRenderer.invoke('backup:create', payload),
+  restoreBackup: (payload) => ipcRenderer.invoke('backup:restore', payload),
+  listSqlTables: (payload) => ipcRenderer.invoke('sql:tables', payload),
+  executeSql: (payload) => ipcRenderer.invoke('sql:execute', payload),
+  getVisitsByPatient: (patientId, payload) => ipcRenderer.invoke('visits:by-patient', patientId, payload),
+  logError: (msg) => ipcRenderer.invoke('debug:log-error', msg)
 });

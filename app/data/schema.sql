@@ -148,6 +148,13 @@ CREATE TABLE IF NOT EXISTS clinic_settings (
   clinic_name TEXT NOT NULL,
   clinic_phone TEXT,
   clinic_address TEXT,
+  clinic_email TEXT,
+  clinic_website TEXT,
+  clinic_city TEXT,
+  clinic_state TEXT,
+  clinic_pincode TEXT,
+  clinic_working_hours TEXT,
+  clinic_registration_no TEXT,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

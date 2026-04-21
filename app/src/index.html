@@ -53,6 +53,10 @@
           <span class="nav-icon">&#129658;</span>
           <span>Doctors</span>
         </a>
+        <a href="#clinic" data-section="clinic" class="nav-item admin-only hidden">
+          <span class="nav-icon">&#127973;</span>
+          <span>Clinic</span>
+        </a>
         <a href="#admin" data-section="admin" class="nav-item admin-only hidden">
           <span class="nav-icon">&#9881;</span>
           <span>Administration</span>
@@ -244,6 +248,7 @@
 <section class="card" id="visits" data-section="visits">
           <h2>Add Visit</h2>
           <form id="visitForm">
+            <input type="hidden" name="id" id="visitEditId" />
             <div class="grid">
               <label class="full">
                 Search by Mobile Number, Patient Code or Name
@@ -280,12 +285,13 @@
               <label class="full">
                 Case
                 <div class="inline">
-                  <select name="case_id" id="visitCase">
-                    <option value="">New Case</option>
+                  <select id="visitCaseSelect">
+                    <option value="">Select existing case</option>
                   </select>
-                  <button type="button" id="newCaseBtn" class="small">Refresh Cases</button>
+                  <button type="button" id="visitGenerateCaseBtn" class="small">Generate New Case ID</button>
                 </div>
-                <small class="muted">Select existing case or a new case will be created</small>
+                <input name="case_id" id="visitCaseInput" placeholder="Enter case number or choose existing" required />
+                <small class="muted">Select existing case, enter manually, or generate a new case number</small>
               </label>
               <label class="full">
                 Chief Complaint
@@ -304,7 +310,8 @@
                 <textarea name="notes" rows="3"></textarea>
               </label>
             </div>
-            <button type="submit">Save Visit</button>
+            <button type="submit" id="visitSubmitBtn">Save Visit</button>
+            <button type="button" id="visitCancelEditBtn" class="hidden">Cancel Edit</button>
             <span id="visitStatus"></span>
           </form>
         </section>
@@ -425,6 +432,11 @@
 
 <section class="card" id="visits-list" data-section="visits">
           <h2>Recent Visits</h2>
+          <div class="filter-row">
+            <label>Filter: <input type="text" id="visitFilterInput" placeholder="Case ID, patient, doctor, complaint..." /></label>
+            <button type="button" id="visitFilterBtn">Filter</button>
+            <button type="button" id="visitClearFilterBtn">Clear</button>
+          </div>
           <table>
             <thead>
               <tr>
@@ -437,6 +449,7 @@
                 <th>Complaint</th>
                 <th>Diagnosis</th>
                 <th>Plan</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody id="visitsTable"></tbody>
@@ -446,6 +459,7 @@
         <section class="card" id="treatments" data-section="treatments">
           <h2>Add Treatment / Procedure</h2>
           <form id="treatmentForm">
+            <input type="hidden" name="id" id="treatmentId" />
             <div class="grid">
               <label class="full">
                 Visit
@@ -468,7 +482,8 @@
                 <textarea name="notes" rows="3"></textarea>
               </label>
             </div>
-            <button type="submit">Save Treatment</button>
+            <button type="submit" id="treatmentSubmitBtn">Save Treatment</button>
+            <button type="button" id="treatmentCancelEditBtn" class="hidden">Cancel Edit</button>
             <span id="treatmentStatus"></span>
           </form>
         </section>
@@ -479,10 +494,12 @@
             <thead>
               <tr>
                 <th>Procedure</th>
+                <th>Case</th>
                 <th>Tooth</th>
                 <th>Cost</th>
                 <th>Visit</th>
                 <th>Patient</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody id="treatmentsTable"></tbody>
@@ -742,7 +759,7 @@
           </div>
         </div>
 
-        <section class="card admin-only hidden" id="admin-clinic" data-section="admin">
+        <section class="card admin-only hidden" id="clinic" data-section="clinic">
           <h2>Clinic Settings</h2>
           <form id="clinicForm">
             <div class="grid">
@@ -757,6 +774,34 @@
               <label class="full">
                 Clinic Address
                 <input name="clinic_address" />
+              </label>
+              <label>
+                Clinic Email
+                <input name="clinic_email" type="email" />
+              </label>
+              <label>
+                Clinic Website
+                <input name="clinic_website" />
+              </label>
+              <label>
+                City
+                <input name="clinic_city" />
+              </label>
+              <label>
+                State
+                <input name="clinic_state" />
+              </label>
+              <label>
+                Pincode
+                <input name="clinic_pincode" />
+              </label>
+              <label>
+                Working Hours
+                <input name="clinic_working_hours" placeholder="e.g., Mon-Sat 9:00 AM - 8:00 PM" />
+              </label>
+              <label class="full">
+                Registration No.
+                <input name="clinic_registration_no" />
               </label>
             </div>
             <button type="submit">Save Clinic</button>
@@ -793,19 +838,42 @@
           </table>
         </section>
 
-        <section class="card admin-only hidden" id="admin-whatsapp" data-section="admin">
-          <h2>Test WhatsApp</h2>
-          <form id="whatsappTestForm">
-            <div class="grid">
-              <label class="full">
-                Patient Phone (with country code)
-                <input name="to" placeholder="e.g., 918281903565" />
-              </label>
+        <section class="card admin-only master-only hidden" id="master-backup" data-section="admin">
+          <h2>Backup & Recovery</h2>
+          <p class="muted">Admin: Create backups. Master: Restore backups.</p>
+          <div class="grid">
+            <button type="button" id="backupCreateBtn">Create Backup</button>
+            <button type="button" id="backupRestoreBtn">Restore Backup</button>
+          </div>
+          <span id="backupRecoveryStatus"></span>
+        </section>
+
+        <section class="card admin-only master-only hidden" id="master-sql-viewer" data-section="admin">
+          <h2>SQL Viewer</h2>
+          <p class="muted">Master-only full data control. Execute SQL directly on the application database.</p>
+          <div class="grid">
+            <label>
+              Tables
+              <select id="sqlTableSelect">
+                <option value="">Select table</option>
+              </select>
+            </label>
+            <div>
+              <button type="button" id="sqlLoadTablesBtn">Load Tables</button>
+              <button type="button" id="sqlPreviewTableBtn">Preview Table</button>
             </div>
-            <button type="submit">Send Test Message</button>
-            <span id="whatsappTestStatus"></span>
-          </form>
-          <div class="muted" id="whatsappDebug"></div>
+            <label class="full">
+              SQL
+              <textarea id="sqlEditor" rows="6" placeholder="Example: SELECT * FROM patients LIMIT 100;"></textarea>
+            </label>
+          </div>
+          <button type="button" id="sqlRunBtn">Run SQL</button>
+          <span id="sqlStatus"></span>
+          <div class="muted" id="sqlMeta"></div>
+          <table>
+            <thead id="sqlResultHead"></thead>
+            <tbody id="sqlResultBody"></tbody>
+          </table>
         </section>
 
         <section class="card" id="report-patients" data-section="reports">
@@ -1177,9 +1245,11 @@
                 </select>
               </label>
             </div>
-            <button type="submit">Generate PDF</button>
+            <button type="submit" id="summaryPreviewBtn">Preview</button>
+            <button type="button" id="summaryGenerateBtn" disabled>Generate PDF</button>
             <span id="summaryStatus"></span>
           </form>
+          <div id="summaryPreviewEditor" class="hidden"></div>
         </section>
 
         <section class="card" id="prescription-items-list" data-section="prescriptions">

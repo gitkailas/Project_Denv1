@@ -2,20 +2,27 @@
   "name": "dental-hospital-pms",
   "version": "0.1.0",
   "description": "Dental hospital patient management desktop app",
+  "author": "Dental Hospital PMS",
   "main": "app/src/main.js",
   "scripts": {
     "dev": "electron .",
     "start": "electron .",
+    "build:win": "electron-builder --win",
+    "build:mac": "electron-builder --mac",
+    "build:all": "electron-builder --win --mac",
     "build": "electron-builder --win",
-    "release:win": "npm run build && node scripts/package-release.js"
+    "release:win": "npm run build:win && node scripts/package-release.js",
+    "release:mac": "npm run build:mac && node scripts/package-release.js",
+    "release:all": "npm run build:all && node scripts/package-release.js"
   },
   "dependencies": {
-    "electron": "^30.0.0",
+    "dotenv": "^16.4.5",
     "sqlite3": "^5.1.7"
   },
   "devDependencies": {
     "archiver": "^6.0.2",
-    "dotenv": "^16.4.5",
+    "dmg-license": "^1.0.11",
+    "electron": "28.3.3",
     "electron-builder": "^24.13.3",
     "sharp": "^0.34.5"
   },
@@ -26,15 +33,33 @@
       "output": "dist"
     },
     "files": [
-      "app/**/*",
-      "package.json"
+      "app",
+      "package.json",
+      "node_modules"
     ],
     "win": {
-      "target": "nsis"
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "certificateFile": null,
+      "certificatePassword": null
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.medical"
+    },
+    "dmg": {
+      "sign": false
     }
   }
 }

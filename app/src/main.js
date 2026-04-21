@@ -37,7 +37,11 @@ const {
   getVisitsByCaseId,
   getTreatmentsByCaseId,
   getPatientTodayAppointment,
+  generateCaseId,
+  updateVisit,
+  deleteVisit,
   insertTreatment,
+  updateTreatment,
   listTreatments,
   insertAppointment,
   listAppointments,
@@ -64,14 +68,20 @@ const {
   listPrescriptionItems,
   listPrescriptionItemsByPrescriptionId,
   getVisitDetailsForSummary,
-  getTreatmentsByVisitId
+  getTreatmentsByVisitId,
+  createDatabaseBackup,
+  restoreDatabaseFromBackup,
+  getBackupDirectory,
+  listDatabaseTables,
+  executeMasterSql
 } = require('./db');
 
 let mainWindow;
 
 function hasPrivilege(user, required) {
   if (!user) return false;
-  if (user.role === 'admin') return true;
+  if (user.role === 'admin' || user.role === 'super_admin') return true;
+  if (user.privileges && user.privileges.full_access === true) return true;
   const privileges = Array.isArray(user.privileges) ? user.privileges : [];
   return privileges.includes(required);
 }
@@ -79,6 +89,18 @@ function hasPrivilege(user, required) {
 function ensurePrivilege(user, required) {
   if (!hasPrivilege(user, required)) {
     throw new Error('Access denied');
+  }
+}
+
+function ensureMasterControl(user) {
+  if (!user || user.role !== 'super_admin') {
+    throw new Error('Access denied');
+  }
+}
+
+function ensureBackupAccess(user) {
+  if (!user || (user.role !== 'super_admin' && user.role !== 'admin')) {
+    throw new Error('Access denied: Backup access requires admin or master role');
   }
 }
 
@@ -387,6 +409,10 @@ ipcMain.handle('users:delete', async (_event, id, payload) => {
   }
 });
 
+ipcMain.handle('debug:log-error', (_event, msg) => {
+  logToFile('[RENDERER] ' + String(msg));
+});
+
 ipcMain.handle('visits:list', async (_event, payload) => {
   ensurePrivilege(payload && payload.actor, 'visits');
   return listVisits();
@@ -436,6 +462,49 @@ ipcMain.handle('visits:get-patient-appointment', async (_event, patientId, date,
   return getPatientTodayAppointment(patientId, date || new Date().toISOString().split('T')[0]);
 });
 
+ipcMain.handle('visits:update', async (_event, id, payload) => {
+  try {
+    ensurePrivilege(payload && payload.actor, 'admin');
+    const result = await updateVisit(id, payload);
+    await addAuditLog({
+      user_id: payload.actor ? payload.actor.id : null,
+      username: payload.actor ? payload.actor.username : null,
+      action: 'visit_update',
+      details: `Updated visit ${id}`
+    });
+    return { ok: true, changes: result.changes };
+  } catch (err) {
+    dialog.showErrorBox('Update Visit Failed', err.message);
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('visits:delete', async (_event, id, payload) => {
+  try {
+    ensurePrivilege(payload && payload.actor, 'admin');
+    const result = await deleteVisit(id);
+    await addAuditLog({
+      user_id: payload.actor ? payload.actor.id : null,
+      username: payload.actor ? payload.actor.username : null,
+      action: 'visit_delete',
+      details: `Deleted visit ${id}`
+    });
+    return { ok: true, changes: result.changes };
+  } catch (err) {
+    dialog.showErrorBox('Delete Visit Failed', err.message);
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('cases:generate-id', async (_event, payload) => {
+  const actor = payload && payload.actor;
+  if (!(hasPrivilege(actor, 'visits') || hasPrivilege(actor, 'treatments'))) {
+    throw new Error('Access denied');
+  }
+  const caseId = await generateCaseId();
+  return { ok: true, case_id: caseId };
+});
+
 ipcMain.handle('treatments:list', async (_event, payload) => {
   ensurePrivilege(payload && payload.actor, 'treatments');
   return listTreatments();
@@ -448,6 +517,17 @@ ipcMain.handle('treatments:add', async (_event, payload) => {
     return { ok: true, id: result.id };
   } catch (err) {
     dialog.showErrorBox('Add Treatment Failed', err.message);
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('treatments:update', async (_event, id, payload) => {
+  try {
+    ensurePrivilege(payload && payload.actor, 'treatments');
+    const result = await updateTreatment(id, payload);
+    return { ok: true, changes: result.changes };
+  } catch (err) {
+    dialog.showErrorBox('Update Treatment Failed', err.message);
     return { ok: false, error: err.message };
   }
 });
@@ -627,6 +707,78 @@ ipcMain.handle('clinic:update', async (_event, payload) => {
   }
 });
 
+ipcMain.handle('backup:create', async (_event, payload) => {
+  try {
+    ensureBackupAccess(payload && payload.actor);
+    const backup = await createDatabaseBackup();
+    await addAuditLog({
+      user_id: payload.actor ? payload.actor.id : null,
+      username: payload.actor ? payload.actor.username : null,
+      action: 'backup_create',
+      details: `Created backup ${backup.fileName}`
+    });
+    return { ok: true, ...backup };
+  } catch (err) {
+    dialog.showErrorBox('Create Backup Failed', err.message);
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('backup:restore', async (_event, payload) => {
+  try {
+    ensureMasterControl(payload && payload.actor);
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+      title: 'Select backup file to restore',
+      defaultPath: getBackupDirectory(),
+      properties: ['openFile'],
+      filters: [{ name: 'SQLite Backup', extensions: ['db'] }]
+    });
+
+    if (canceled || !filePaths || filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+
+    const restored = await restoreDatabaseFromBackup(filePaths[0]);
+    await addAuditLog({
+      user_id: payload.actor ? payload.actor.id : null,
+      username: payload.actor ? payload.actor.username : null,
+      action: 'backup_restore',
+      details: `Restored backup from ${restored.restoredFrom}`
+    });
+    return { ok: true, ...restored };
+  } catch (err) {
+    dialog.showErrorBox('Restore Backup Failed', err.message);
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('sql:tables', async (_event, payload) => {
+  try {
+    ensureMasterControl(payload && payload.actor);
+    const tables = await listDatabaseTables();
+    return { ok: true, tables };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('sql:execute', async (_event, payload) => {
+  try {
+    ensureMasterControl(payload && payload.actor);
+    const sql = payload && payload.sql ? payload.sql : '';
+    const result = await executeMasterSql(sql);
+    await addAuditLog({
+      user_id: payload.actor ? payload.actor.id : null,
+      username: payload.actor ? payload.actor.username : null,
+      action: 'sql_execute',
+      details: String(sql).slice(0, 300)
+    });
+    return { ok: true, result };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
 ipcMain.handle('invoices:list', async (_event, payload) => {
   try {
     ensurePrivilege(payload && payload.actor, 'billing');
@@ -742,7 +894,75 @@ ipcMain.handle('prescription-items:add', async (_event, payload) => {
   }
 });
 
-function renderInvoiceHtml(invoice, items, payments) {
+function getClinicLocation(clinic) {
+  if (!clinic) return '';
+  const locationParts = [
+    clinic.clinic_address,
+    clinic.clinic_city,
+    clinic.clinic_state,
+    clinic.clinic_pincode
+  ].filter(Boolean);
+  return locationParts.join(', ');
+}
+
+function formatReportGeneratedTime() {
+  const now = new Date();
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = String(now.getDate()).padStart(2, '0');
+  const month = months[now.getMonth()];
+  const year = now.getFullYear();
+  let hour = now.getHours();
+  const minute = String(now.getMinutes()).padStart(2, '0');
+  const ampm = hour >= 12 ? 'pm' : 'am';
+  hour = hour % 12;
+  if (hour === 0) hour = 12;
+  const hourStr = String(hour).padStart(2, '0');
+  return `${day}-${month}-${year}, ${hourStr}:${minute} ${ampm}`;
+}
+
+function renderClinicHeader(clinic, logoSrc) {
+  const phone = clinic && clinic.clinic_phone ? clinic.clinic_phone : '';
+  const location = getClinicLocation(clinic);
+  return `
+    <div class="pdf-header-wrap">
+      <div class="brand">
+        ${logoSrc ? `<img src="${logoSrc}" alt="Logo" />` : ''}
+      </div>
+      <div class="clinic-contact-row">
+        <div class="clinic-contact-item">📞 ${phone || '-'}</div>
+        <div class="clinic-contact-item">📍 ${location || '-'}</div>
+      </div>
+      <div class="pdf-divider"></div>
+    </div>
+  `;
+}
+
+function renderReportHeaderBlock(title) {
+  return `
+    <div class="report-meta-block">
+      <div class="report-title">${title}</div>
+    </div>
+  `;
+}
+
+function renderClinicFooter() {
+  const generatedTime = formatReportGeneratedTime();
+  return `
+    <div class="pdf-footer-divider"></div>
+    <div class="pdf-footer">Report Generated Time: ${generatedTime}</div>
+  `;
+}
+
+function renderWatermark(logoSrc) {
+  if (!logoSrc) return '';
+  return `
+    <div class="pdf-watermark" aria-hidden="true">
+      <img src="${logoSrc}" alt="" />
+    </div>
+  `;
+}
+
+function renderInvoiceHtml(invoice, items, payments, clinic) {
   const logoPath = path.join(__dirname, '..', 'assets', 'LOGO.jpeg');
   const logoSrc = fs.existsSync(logoPath)
     ? `data:image/jpeg;base64,${fs.readFileSync(logoPath).toString('base64')}`
@@ -773,43 +993,60 @@ function renderInvoiceHtml(invoice, items, payments) {
           table { width: 100%; border-collapse: collapse; margin: 12px 0; }
           th, td { border: 1px solid #ddd; padding: 8px; font-size: 12px; }
           .meta { margin: 8px 0 16px; font-size: 12px; }
-          .brand { display: flex; align-items: center; gap: 12px; }
-          .brand img { height: 40px; }
+          .pdf-body-wrap { position: relative; min-height: 420px; }
+          .pdf-content { position: relative; z-index: 2; }
+          .pdf-watermark { position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%); z-index: 1; pointer-events: none; }
+          .pdf-watermark img { width: 320px; height: auto; opacity: 0.08; }
+          .pdf-header-wrap { margin-bottom: 8px; }
+          .brand img { height: 72px; width: auto; }
+          .clinic-contact-row { display: flex; gap: 28px; align-items: center; font-size: 12px; color: #333; margin: 10px 0 8px; }
+          .clinic-contact-item { white-space: nowrap; }
+          .pdf-divider { border-top: 2px solid #21466b; margin: 8px 0 12px; }
+          .report-meta-block { text-align: center; margin: 0 0 14px; }
+          .report-title { font-size: 20px; font-weight: 700; letter-spacing: 0.6px; color: #1f3f63; text-transform: uppercase; }
+          .report-time { font-size: 16px; font-weight: 500; color: #414141; margin-top: 6px; }
+          .pdf-footer-divider { border-top: 2px solid #21466b; margin: 16px 0 10px; }
+          .pdf-footer { font-size: 14px; text-align: center; color: #444; }
         </style>
       </head>
       <body>
-        <div class="brand">
-          ${logoSrc ? `<img src="${logoSrc}" alt="Logo" />` : ''}
-          <h1>Invoice</h1>
+        ${renderClinicHeader(clinic, logoSrc)}
+        <div class="pdf-body-wrap">
+          ${renderWatermark(logoSrc)}
+          <div class="pdf-content">
+          ${renderReportHeaderBlock('Invoice')}
+          <div class="meta">
+            <div><strong>Invoice Date:</strong> ${invoice.invoice_date}</div>
+            <div><strong>Patient ID:</strong> ${invoice.patient_code || ''}</div>
+            <div><strong>Patient Name:</strong> ${invoice.first_name || ''} ${invoice.last_name || ''}</div>
+            <div><strong>Phone:</strong> ${invoice.phone || ''}</div>
+            <div><strong>Status:</strong> ${invoice.status || ''}</div>
+          </div>
+          <h3>Items</h3>
+          <table>
+            <thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Amount</th></tr></thead>
+            <tbody>${itemsRows || '<tr><td colspan="4">No items</td></tr>'}</tbody>
+          </table>
+          <div class="meta">
+            <div><strong>Subtotal:</strong> ${invoice.subtotal || ''}</div>
+            <div><strong>Discount:</strong> ${invoice.discount || ''}</div>
+            <div><strong>Tax:</strong> ${invoice.tax || ''}</div>
+            <div><strong>Total:</strong> ${invoice.total || ''}</div>
+          </div>
+          <h3>Payments</h3>
+          <table>
+            <thead><tr><th>Date</th><th>Method</th><th>Amount</th><th>Ref</th></tr></thead>
+            <tbody>${paymentRows || '<tr><td colspan="4">No payments</td></tr>'}</tbody>
+          </table>
+          </div>
         </div>
-        <div class="meta">
-          <div><strong>Invoice Date:</strong> ${invoice.invoice_date}</div>
-          <div><strong>Patient:</strong> ${invoice.patient_code} ${invoice.first_name} ${invoice.last_name}</div>
-          <div><strong>Phone:</strong> ${invoice.phone || ''}</div>
-          <div><strong>Status:</strong> ${invoice.status || ''}</div>
-        </div>
-        <h3>Items</h3>
-        <table>
-          <thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Amount</th></tr></thead>
-          <tbody>${itemsRows || '<tr><td colspan="4">No items</td></tr>'}</tbody>
-        </table>
-        <div class="meta">
-          <div><strong>Subtotal:</strong> ${invoice.subtotal || ''}</div>
-          <div><strong>Discount:</strong> ${invoice.discount || ''}</div>
-          <div><strong>Tax:</strong> ${invoice.tax || ''}</div>
-          <div><strong>Total:</strong> ${invoice.total || ''}</div>
-        </div>
-        <h3>Payments</h3>
-        <table>
-          <thead><tr><th>Date</th><th>Method</th><th>Amount</th><th>Ref</th></tr></thead>
-          <tbody>${paymentRows || '<tr><td colspan="4">No payments</td></tr>'}</tbody>
-        </table>
+        ${renderClinicFooter()}
       </body>
     </html>
   `;
 }
 
-function renderPrescriptionHtml(prescription, items) {
+function renderPrescriptionHtml(prescription, items, clinic) {
   const logoPath = path.join(__dirname, '..', 'assets', 'LOGO.jpeg');
   const logoSrc = fs.existsSync(logoPath)
     ? `data:image/jpeg;base64,${fs.readFileSync(logoPath).toString('base64')}`
@@ -833,25 +1070,42 @@ function renderPrescriptionHtml(prescription, items) {
           table { width: 100%; border-collapse: collapse; margin: 12px 0; }
           th, td { border: 1px solid #ddd; padding: 8px; font-size: 12px; }
           .meta { margin: 8px 0 16px; font-size: 12px; }
-          .brand { display: flex; align-items: center; gap: 12px; }
-          .brand img { height: 40px; }
+          .pdf-body-wrap { position: relative; min-height: 420px; }
+          .pdf-content { position: relative; z-index: 2; }
+          .pdf-watermark { position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%); z-index: 1; pointer-events: none; }
+          .pdf-watermark img { width: 320px; height: auto; opacity: 0.08; }
+          .pdf-header-wrap { margin-bottom: 8px; }
+          .brand img { height: 72px; width: auto; }
+          .clinic-contact-row { display: flex; gap: 28px; align-items: center; font-size: 12px; color: #333; margin: 10px 0 8px; }
+          .clinic-contact-item { white-space: nowrap; }
+          .pdf-divider { border-top: 2px solid #21466b; margin: 8px 0 12px; }
+          .report-meta-block { text-align: center; margin: 0 0 14px; }
+          .report-title { font-size: 20px; font-weight: 700; letter-spacing: 0.6px; color: #1f3f63; text-transform: uppercase; }
+          .report-time { font-size: 16px; font-weight: 500; color: #414141; margin-top: 6px; }
+          .pdf-footer-divider { border-top: 2px solid #21466b; margin: 16px 0 10px; }
+          .pdf-footer { font-size: 14px; text-align: center; color: #444; }
         </style>
       </head>
       <body>
-        <div class="brand">
-          ${logoSrc ? `<img src="${logoSrc}" alt="Logo" />` : ''}
-          <h1>Prescription</h1>
+        ${renderClinicHeader(clinic, logoSrc)}
+        <div class="pdf-body-wrap">
+          ${renderWatermark(logoSrc)}
+          <div class="pdf-content">
+          ${renderReportHeaderBlock('Prescription')}
+          <div class="meta">
+            <div><strong>Date:</strong> ${prescription.prescribed_date}</div>
+            <div><strong>Patient ID:</strong> ${prescription.patient_code || ''}</div>
+            <div><strong>Patient Name:</strong> ${prescription.first_name || ''} ${prescription.last_name || ''}</div>
+            <div><strong>Phone:</strong> ${prescription.phone || ''}</div>
+          </div>
+          <table>
+            <thead><tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Instructions</th></tr></thead>
+            <tbody>${itemsRows || '<tr><td colspan="5">No items</td></tr>'}</tbody>
+          </table>
+          <div class="meta"><strong>Notes:</strong> ${prescription.notes || ''}</div>
+          </div>
         </div>
-        <div class="meta">
-          <div><strong>Date:</strong> ${prescription.prescribed_date}</div>
-          <div><strong>Patient:</strong> ${prescription.patient_code} ${prescription.first_name} ${prescription.last_name}</div>
-          <div><strong>Phone:</strong> ${prescription.phone || ''}</div>
-        </div>
-        <table>
-          <thead><tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Instructions</th></tr></thead>
-          <tbody>${itemsRows || '<tr><td colspan="5">No items</td></tr>'}</tbody>
-        </table>
-        <div class="meta"><strong>Notes:</strong> ${prescription.notes || ''}</div>
+        ${renderClinicFooter()}
       </body>
     </html>
   `;
@@ -859,26 +1113,58 @@ function renderPrescriptionHtml(prescription, items) {
 
 async function printOrSavePdf(html, options) {
   const win = new BrowserWindow({ show: false });
-  await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
-  if (options.mode === 'print') {
-    win.webContents.print({ silent: false }, () => {
-      win.close();
+  const tempHtmlPath = path.join(
+    app.getPath('temp'),
+    `project-den-pdf-${Date.now()}-${Math.random().toString(16).slice(2)}.html`
+  );
+
+  const cleanupTempFile = () => {
+    try {
+      if (fs.existsSync(tempHtmlPath)) {
+        fs.unlinkSync(tempHtmlPath);
+      }
+    } catch (_err) {
+      // ignore temp cleanup errors
+    }
+  };
+
+  try {
+    fs.writeFileSync(tempHtmlPath, html, 'utf8');
+    await win.loadFile(tempHtmlPath);
+
+    if (options.mode === 'print') {
+      const printResult = await new Promise((resolve) => {
+        win.webContents.print({ silent: false }, (success, failureReason) => {
+          if (!success) {
+            resolve({ ok: false, error: failureReason || 'Print failed' });
+            return;
+          }
+          resolve({ ok: true });
+        });
+      });
+      return printResult;
+    }
+
+    const { filePath } = await dialog.showSaveDialog({
+      title: options.title,
+      defaultPath: options.defaultPath,
+      filters: [{ name: 'PDF', extensions: ['pdf'] }]
     });
-    return { ok: true };
+    if (!filePath) {
+      return { ok: false, error: 'Save cancelled' };
+    }
+
+    const pdfData = await win.webContents.printToPDF({});
+    fs.writeFileSync(filePath, pdfData);
+    return { ok: true, filePath };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    if (!win.isDestroyed()) {
+      win.close();
+    }
+    cleanupTempFile();
   }
-  const { filePath } = await dialog.showSaveDialog({
-    title: options.title,
-    defaultPath: options.defaultPath,
-    filters: [{ name: 'PDF', extensions: ['pdf'] }]
-  });
-  if (!filePath) {
-    win.close();
-    return { ok: false, error: 'Save cancelled' };
-  }
-  const pdfData = await win.webContents.printToPDF({});
-  fs.writeFileSync(filePath, pdfData);
-  win.close();
-  return { ok: true, filePath };
 }
 
 ipcMain.handle('invoices:print', async (_event, invoiceId) => {
@@ -886,7 +1172,8 @@ ipcMain.handle('invoices:print', async (_event, invoiceId) => {
   if (!invoice) return { ok: false, error: 'Invoice not found' };
   const items = await listInvoiceItemsByInvoiceId(invoiceId);
   const payments = await listPaymentsByInvoiceId(invoiceId);
-  const html = renderInvoiceHtml(invoice, items, payments);
+  const clinic = await getClinicSettings();
+  const html = renderInvoiceHtml(invoice, items, payments, clinic);
   return printOrSavePdf(html, { mode: 'print', title: 'Print Invoice' });
 });
 
@@ -895,7 +1182,8 @@ ipcMain.handle('invoices:pdf', async (_event, invoiceId) => {
   if (!invoice) return { ok: false, error: 'Invoice not found' };
   const items = await listInvoiceItemsByInvoiceId(invoiceId);
   const payments = await listPaymentsByInvoiceId(invoiceId);
-  const html = renderInvoiceHtml(invoice, items, payments);
+  const clinic = await getClinicSettings();
+  const html = renderInvoiceHtml(invoice, items, payments, clinic);
   return printOrSavePdf(html, {
     mode: 'pdf',
     title: 'Save Invoice PDF',
@@ -907,7 +1195,8 @@ ipcMain.handle('prescriptions:print', async (_event, prescriptionId) => {
   const prescription = await getPrescriptionById(prescriptionId);
   if (!prescription) return { ok: false, error: 'Prescription not found' };
   const items = await listPrescriptionItemsByPrescriptionId(prescriptionId);
-  const html = renderPrescriptionHtml(prescription, items);
+  const clinic = await getClinicSettings();
+  const html = renderPrescriptionHtml(prescription, items, clinic);
   return printOrSavePdf(html, { mode: 'print', title: 'Print Prescription' });
 });
 
@@ -915,54 +1204,13 @@ ipcMain.handle('prescriptions:pdf', async (_event, prescriptionId) => {
   const prescription = await getPrescriptionById(prescriptionId);
   if (!prescription) return { ok: false, error: 'Prescription not found' };
   const items = await listPrescriptionItemsByPrescriptionId(prescriptionId);
-  const html = renderPrescriptionHtml(prescription, items);
+  const clinic = await getClinicSettings();
+  const html = renderPrescriptionHtml(prescription, items, clinic);
   return printOrSavePdf(html, {
     mode: 'pdf',
     title: 'Save Prescription PDF',
     defaultPath: `Prescription_${prescription.patient_code}_${prescription.prescribed_date}.pdf`
   });
-});
-
-ipcMain.handle('whatsapp:test', async (_event, payload) => {
-  try {
-    const token = process.env.WHATSAPP_TOKEN;
-    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-    const templateName = process.env.WHATSAPP_TEMPLATE_NAME || 'hello_world';
-    const templateLang = process.env.WHATSAPP_TEMPLATE_LANG || 'en_US';
-    const to = normalizePhoneNumber(payload && payload.to ? payload.to : '');
-    if (!token || !phoneNumberId || !to) {
-      return { ok: false, error: 'Missing token, phone number ID, or recipient' };
-    }
-    const waResult = await sendWhatsAppTemplate({
-      to,
-      templateName,
-      templateLang,
-      phoneNumberId,
-      token
-    });
-    await addAuditLog({
-      user_id: payload.actor_id || null,
-      username: payload.actor_username || null,
-      action: 'whatsapp_test',
-      details: `${waResult.status}: ${waResult.body}`
-    });
-    return { ok: waResult.ok, status: waResult.status, body: waResult.body };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
-
-ipcMain.handle('whatsapp:debug', async () => {
-  const token = process.env.WHATSAPP_TOKEN || '';
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || '';
-  const templateName = process.env.WHATSAPP_TEMPLATE_NAME || '';
-  const templateLang = process.env.WHATSAPP_TEMPLATE_LANG || '';
-  return {
-    tokenLoaded: token.trim().length > 0,
-    phoneNumberIdLoaded: phoneNumberId.trim().length > 0,
-    templateName,
-    templateLang
-  };
 });
 
 function calculateAge(dateOfBirth) {
@@ -977,161 +1225,275 @@ function calculateAge(dateOfBirth) {
   return age >= 0 ? age : '';
 }
 
-function renderCaseSummaryHtml(visits, treatments) {
-  const logoPath = path.join(__dirname, '..', 'assets', 'LOGO.jpeg');
-  const logoSrc = fs.existsSync(logoPath)
-    ? `data:image/jpeg;base64,${fs.readFileSync(logoPath).toString('base64')}`
-    : '';
-  
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function composeMedicalHistory(source) {
+  const parts = [
+    source.systematic_illness,
+    source.drug_history,
+    source.pregnancy_lactation,
+    source.family_history,
+    source.habits,
+    source.medical_history_others
+  ].map((item) => String(item || '').trim()).filter(Boolean);
+  return parts.join(' | ');
+}
+
+function buildSummaryFromVisit(visit, treatments) {
+  const mappedTreatments = (treatments || []).map((row) => ({
+    date: row.visit_date || visit.visit_date || '',
+    procedure: row.procedure_name || '',
+    tooth: row.tooth || '',
+    notes: row.notes || '',
+    cost: row.cost || ''
+  }));
+
+  return {
+    summary_type: 'visit',
+    patient_name: `${visit.first_name || ''} ${visit.last_name || ''}`.trim(),
+    age: calculateAge(visit.date_of_birth),
+    sex: visit.gender || '',
+    address: visit.address || '',
+    case_record_no: visit.case_id || '',
+    notes: visit.notes || '',
+    doctor_name: visit.doctor_first_name && visit.doctor_last_name
+      ? `Dr. ${visit.doctor_first_name} ${visit.doctor_last_name}`.trim()
+      : '',
+    chief_complaint: visit.chief_complaint || '',
+    medical_history: composeMedicalHistory(visit),
+    intra_oral_examination: visit.notes || '',
+    diagnosis: visit.diagnosis || '',
+    treatment_plan: visit.treatment_plan || '',
+    visit_date: visit.visit_date || '',
+    patient_code: visit.patient_code || '',
+    treatments: mappedTreatments
+  };
+}
+
+function buildSummaryFromCase(visits, treatments) {
   if (!visits || visits.length === 0) {
-    return '<html><body>No visits found</body></html>';
+    return {
+      summary_type: 'case',
+      patient_name: '',
+      age: '',
+      sex: '',
+      address: '',
+      case_record_no: '',
+      notes: '',
+      doctor_name: '',
+      chief_complaint: '',
+      medical_history: '',
+      intra_oral_examination: '',
+      diagnosis: '',
+      treatment_plan: '',
+      visit_date: '',
+      patient_code: '',
+      treatments: []
+    };
   }
 
-  const firstVisit = visits[0];
-  const caseId = firstVisit.case_id || 'N/A';
-  const patientName = `${firstVisit.first_name || ''} ${firstVisit.last_name || ''}`.trim();
-  const patientCode = firstVisit.patient_code || '';
-  const patientAge = calculateAge(firstVisit.date_of_birth);
-  const patientSex = firstVisit.gender || 'N/A';
-  const patientPhone = firstVisit.phone || '';
+  const latestVisit = visits[visits.length - 1];
+  const mappedTreatments = (treatments || []).map((row) => ({
+    date: row.visit_date || '',
+    procedure: row.procedure_name || '',
+    tooth: row.tooth || '',
+    notes: row.notes || '',
+    cost: row.cost || ''
+  }));
 
-  const doctorName = firstVisit.doctor_first_name && firstVisit.doctor_last_name
-    ? `Dr. ${firstVisit.doctor_first_name} ${firstVisit.doctor_last_name}`.trim()
-    : 'N/A';
-
-  const treatmentsRows = treatments.map((t) => `
-    <tr>
-      <td>${t.visit_date || ''}</td>
-      <td>${t.procedure_name || ''}</td>
-      <td>${t.tooth || '-'}</td>
-      <td>${t.cost || ''}</td>
-      <td>${t.notes || ''}</td>
-    </tr>
-  `).join('');
-
-  const totalCost = treatments.reduce((sum, t) => sum + (parseFloat(t.cost) || 0), 0);
-
-  return `
-    <html>
-      <head>
-        <meta charset="UTF-8" />
-        <style>
-          body { font-family: Arial, sans-serif; padding: 30px; }
-          h1 { margin: 0; text-transform: uppercase; font-size: 18px; }
-          h2 { margin: 20px 0 10px; border-bottom: 1px solid #ccc; padding-bottom: 4px; font-size: 14px; }
-          table { width: 100%; border-collapse: collapse; margin: 10px 0; }
-          th, td { border: 1px solid #ddd; padding: 8px; font-size: 11px; text-align: left; }
-          th { background-color: #f5f5f5; }
-          .header { text-align: center; margin-bottom: 20px; }
-          .header img { height: 60px; margin-bottom: 10px; }
-          .header h1 { margin-bottom: 5px; }
-          .case-id { display: inline-block; background: #f0f0f0; padding: 5px 15px; border-radius: 4px; font-weight: bold; margin-bottom: 15px; }
-          .patient-info { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 15px; font-size: 11px; }
-          .patient-info div { padding: 5px; background: #fafafa; }
-          .patient-info strong { display: block; color: #666; font-size: 9px; }
-          .treatments-title { background: #e3f2fd; padding: 8px; font-weight: bold; margin-top: 20px; }
-          .total { text-align: right; font-weight: bold; padding: 10px; background: #f5f5f5; margin-top: 10px; }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          ${logoSrc ? `<img src="${logoSrc}" alt="Logo" />` : ''}
-          <h1>Visit Summary</h1>
-          <div class="case-id">Case ID: ${caseId}</div>
-        </div>
-        <div class="patient-info">
-          <div><strong>Patient Name</strong>${patientName}</div>
-          <div><strong>Patient Code</strong>${patientCode}</div>
-          <div><strong>Phone</strong>${patientPhone}</div>
-          <div><strong>Age / Sex</strong>${patientAge} / ${patientSex}</div>
-          <div><strong>Doctor</strong>${doctorName}</div>
-        </div>
-        <div class="treatments-title">Treatment Procedures</div>
-        <table>
-          <thead><tr><th>Date</th><th>Procedure</th><th>Tooth</th><th>Cost</th><th>Notes</th></tr></thead>
-          <tbody>${treatmentsRows || '<tr><td colspan="5">No treatments recorded</td></tr>'}</tbody>
-        </table>
-        ${treatments.length > 0 ? `<div class="total">Total Cost: ${totalCost.toFixed(2)}</div>` : ''}
-      </body>
-    </html>
-  `;
+  return {
+    summary_type: 'case',
+    patient_name: `${latestVisit.first_name || ''} ${latestVisit.last_name || ''}`.trim(),
+    age: calculateAge(latestVisit.date_of_birth),
+    sex: latestVisit.gender || '',
+    address: latestVisit.address || '',
+    case_record_no: latestVisit.case_id || '',
+    notes: latestVisit.notes || '',
+    doctor_name: latestVisit.doctor_first_name && latestVisit.doctor_last_name
+      ? `Dr. ${latestVisit.doctor_first_name} ${latestVisit.doctor_last_name}`.trim()
+      : '',
+    chief_complaint: latestVisit.chief_complaint || '',
+    medical_history: composeMedicalHistory(latestVisit),
+    intra_oral_examination: latestVisit.notes || '',
+    diagnosis: latestVisit.diagnosis || '',
+    treatment_plan: latestVisit.treatment_plan || '',
+    visit_date: latestVisit.visit_date || '',
+    patient_code: latestVisit.patient_code || '',
+    treatments: mappedTreatments
+  };
 }
 
-function renderVisitSummaryHtml(visit, treatments) {
+function normalizeSummaryPayload(payload) {
+  const source = payload || {};
+  const treatments = Array.isArray(source.treatments) ? source.treatments : [];
+  return {
+    summary_type: source.summary_type === 'case' ? 'case' : 'visit',
+    patient_name: String(source.patient_name || '').trim(),
+    age: String(source.age || '').trim(),
+    sex: String(source.sex || '').trim(),
+    address: String(source.address || '').trim(),
+    case_record_no: String(source.case_record_no || '').trim(),
+    notes: String(source.notes || '').trim(),
+    doctor_name: String(source.doctor_name || '').trim(),
+    chief_complaint: String(source.chief_complaint || '').trim(),
+    medical_history: String(source.medical_history || '').trim(),
+    intra_oral_examination: String(source.intra_oral_examination || '').trim(),
+    diagnosis: String(source.diagnosis || '').trim(),
+    treatment_plan: String(source.treatment_plan || '').trim(),
+    visit_date: String(source.visit_date || '').trim(),
+    patient_code: String(source.patient_code || '').trim(),
+    treatments: treatments.map((row) => ({
+      date: String(row.date || '').trim(),
+      procedure: String(row.procedure || '').trim(),
+      tooth: String(row.tooth || '').trim(),
+      notes: String(row.notes || '').trim(),
+      cost: String(row.cost || '').trim()
+    }))
+  };
+}
+
+function renderSummaryHtml(summary, clinic) {
   const logoPath = path.join(__dirname, '..', 'assets', 'LOGO.jpeg');
   const logoSrc = fs.existsSync(logoPath)
     ? `data:image/jpeg;base64,${fs.readFileSync(logoPath).toString('base64')}`
     : '';
-  
-  const patientName = `${visit.first_name || ''} ${visit.last_name || ''}`.trim();
-  const doctorName = visit.doctor_first_name && visit.doctor_last_name
-    ? `Dr. ${visit.doctor_first_name} ${visit.doctor_last_name}`.trim()
-    : 'N/A';
-  const patientAge = calculateAge(visit.date_of_birth);
-  const patientSex = visit.gender || 'N/A';
-  const caseId = visit.case_id || 'N/A';
-  
-  const treatmentsRows = treatments.map((t) => `
-    <tr>
-      <td>${t.procedure_name || ''}</td>
-      <td>${t.tooth || '-'}</td>
-      <td>${t.cost || ''}</td>
-      <td>${t.notes || ''}</td>
-    </tr>
-  `).join('');
 
-  const totalCost = treatments.reduce((sum, t) => sum + (parseFloat(t.cost) || 0), 0);
-  
+  const safeSummary = normalizeSummaryPayload(summary);
+  const treatmentLines = safeSummary.treatments.map((row) => {
+    const pieces = [row.procedure, row.tooth, row.notes]
+      .map((p) => String(p || '').trim())
+      .filter(Boolean)
+      .join(' ');
+    return `
+      <div class="line treatment-line">
+        <span class="date-col">${escapeHtml(row.date)}</span>
+        <span>${escapeHtml(pieces)}</span>
+      </div>
+    `;
+  }).join('');
+
+  const totalCost = safeSummary.treatments.reduce((sum, row) => sum + (parseFloat(row.cost) || 0), 0);
+
   return `
     <html>
       <head>
         <meta charset="UTF-8" />
         <style>
-          body { font-family: Arial, sans-serif; padding: 30px; }
-          h1 { margin: 0; text-transform: uppercase; font-size: 18px; }
-          h2 { margin: 20px 0 10px; border-bottom: 1px solid #ccc; padding-bottom: 4px; font-size: 14px; }
-          table { width: 100%; border-collapse: collapse; margin: 10px 0; }
-          th, td { border: 1px solid #ddd; padding: 8px; font-size: 11px; text-align: left; }
-          th { background-color: #f5f5f5; }
-          .header { text-align: center; margin-bottom: 20px; }
-          .header img { height: 60px; margin-bottom: 10px; }
-          .header h1 { margin-bottom: 5px; }
-          .case-id { display: inline-block; background: #f0f0f0; padding: 5px 15px; border-radius: 4px; font-weight: bold; margin-bottom: 15px; }
-          .patient-info { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 15px; font-size: 11px; }
-          .patient-info div { padding: 5px; background: #fafafa; }
-          .patient-info strong { display: block; color: #666; font-size: 9px; }
-          .treatments-title { background: #e3f2fd; padding: 8px; font-weight: bold; margin-top: 20px; }
-          .total { text-align: right; font-weight: bold; padding: 10px; background: #f5f5f5; margin-top: 10px; }
-          .meta { margin: 8px 0; font-size: 11px; }
-          .meta strong { color: #666; }
+          body { font-family: Arial, sans-serif; padding: 24px; }
+          .pdf-body-wrap { position: relative; min-height: 740px; }
+          .pdf-content { position: relative; z-index: 2; }
+          .pdf-watermark { position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%); z-index: 1; pointer-events: none; }
+          .pdf-watermark img { width: 320px; height: auto; opacity: 0.08; }
+          .pdf-header-wrap { margin-bottom: 8px; }
+          .brand img { height: 72px; width: auto; }
+          .clinic-contact-row { display: flex; gap: 28px; align-items: center; font-size: 12px; color: #333; margin: 10px 0 8px; }
+          .clinic-contact-item { white-space: nowrap; }
+          .pdf-divider { border-top: 2px solid #21466b; margin: 8px 0 12px; }
+          .pdf-footer-divider { border-top: 2px solid #21466b; margin: 16px 0 10px; }
+          .pdf-footer { font-size: 14px; text-align: center; color: #444; }
+          .summary-title { text-align: center; font-size: 18px; margin: 8px 0 16px; }
+          .top-row { display: flex; justify-content: space-between; gap: 14px; margin-bottom: 6px; }
+          .line { margin: 10px 0; font-size: 14px; line-height: 1.35; }
+          .spacer { height: 22px; }
+          .label { font-weight: 400; }
+          .treatment-line { display: flex; gap: 14px; margin-left: 105px; }
+          .date-col { width: 100px; display: inline-block; }
+          .total { margin-top: 16px; font-size: 14px; }
+          .notes-text { white-space: pre-line; }
         </style>
       </head>
       <body>
-        <div class="header">
-          ${logoSrc ? `<img src="${logoSrc}" alt="Logo" />` : ''}
-          <h1>Visit Summary</h1>
-          <div class="case-id">Case ID: ${caseId}</div>
+        ${renderClinicHeader(clinic, logoSrc)}
+        <div class="pdf-body-wrap">
+          ${renderWatermark(logoSrc)}
+          <div class="pdf-content">
+            <div class="summary-title">TREATMENT SUMMARY</div>
+            <div class="top-row">
+              <span><span class="label">Patient name;</span> ${escapeHtml(safeSummary.patient_name)}</span>
+              <span><span class="label">Case Record No.</span> ${escapeHtml(safeSummary.case_record_no || 'N/A')}</span>
+            </div>
+            <div class="line"><span class="label">Age;</span> ${escapeHtml(safeSummary.age)}</div>
+            <div class="line"><span class="label">Sex;</span> ${escapeHtml(safeSummary.sex)}</div>
+            <div class="line"><span class="label">Address;</span> ${escapeHtml(safeSummary.address)}</div>
+
+            <div class="spacer"></div>
+
+            <div class="line"><span class="label">Patient Chief Complaint :</span> ${escapeHtml(safeSummary.chief_complaint)}</div>
+            <div class="line"><span class="label">Medical History:</span> ${escapeHtml(safeSummary.medical_history)}</div>
+            <div class="line"><span class="label">Intra Oral Examination;</span> ${escapeHtml(safeSummary.intra_oral_examination)}</div>
+            <div class="line"><span class="label">Diagnosis :</span> ${escapeHtml(safeSummary.diagnosis)}</div>
+            <div class="line"><span class="label">Treatment Plan:</span> ${escapeHtml(safeSummary.treatment_plan)}</div>
+            <div class="line"><span class="label">Treatment Done:</span></div>
+            ${treatmentLines || '<div class="line">No treatment rows</div>'}
+            <div class="total">Total Treatment charged: ${totalCost ? totalCost.toFixed(2) : '0'}/-</div>
+            <div class="line notes-text"><span class="label">Notes:</span> ${escapeHtml(safeSummary.notes)}</div>
+            <div class="line"><span class="label">Treatment done by;</span> ${escapeHtml(safeSummary.doctor_name)}</div>
+          </div>
         </div>
-        <div class="patient-info">
-          <div><strong>Patient Name</strong>${patientName}</div>
-          <div><strong>Date</strong>${visit.visit_date || ''}</div>
-          <div><strong>Visit ID</strong>${visit.visit_number || ''}</div>
-          <div><strong>Age / Sex</strong>${patientAge} / ${patientSex}</div>
-          <div><strong>Doctor</strong>${doctorName}</div>
-        </div>
-        ${visit.chief_complaint ? `<div class="meta"><strong>Chief Complaint:</strong> ${visit.chief_complaint}</div>` : ''}
-        ${visit.diagnosis ? `<div class="meta"><strong>Diagnosis:</strong> ${visit.diagnosis}</div>` : ''}
-        ${visit.treatment_plan ? `<div class="meta"><strong>Treatment Plan:</strong> ${visit.treatment_plan}</div>` : ''}
-        <div class="treatments-title">Treatment Procedures</div>
-        <table>
-          <thead><tr><th>Procedure</th><th>Tooth</th><th>Cost</th><th>Notes</th></tr></thead>
-          <tbody>${treatmentsRows || '<tr><td colspan="4">No treatments recorded</td></tr>'}</tbody>
-        </table>
-        ${treatments.length > 0 ? `<div class="total">Total Cost: ${totalCost.toFixed(2)}</div>` : ''}
+        ${renderClinicFooter()}
       </body>
     </html>
   `;
 }
+
+function renderCaseSummaryHtml(visits, treatments, clinic) {
+  return renderSummaryHtml(buildSummaryFromCase(visits, treatments), clinic);
+}
+
+function renderVisitSummaryHtml(visit, treatments, clinic) {
+  return renderSummaryHtml(buildSummaryFromVisit(visit, treatments), clinic);
+}
+
+ipcMain.handle('summary:preview', async (_event, visitId, payload) => {
+  try {
+    ensurePrivilege(payload && payload.actor, 'visits');
+    const visit = await getVisitDetailsForSummary(visitId);
+    if (!visit) return { ok: false, error: 'Visit not found' };
+    const treatments = await getTreatmentsByVisitId(visitId);
+    return { ok: true, data: buildSummaryFromVisit(visit, treatments) };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('summary:preview-by-case', async (_event, caseId, payload) => {
+  try {
+    ensurePrivilege(payload && payload.actor, 'visits');
+    const visits = await getVisitsByCaseId(caseId);
+    if (!visits || visits.length === 0) return { ok: false, error: 'No visits found for this case' };
+    const treatments = await getTreatmentsByCaseId(caseId);
+    return { ok: true, data: buildSummaryFromCase(visits, treatments) };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('summary:pdf-custom', async (_event, payload) => {
+  try {
+    ensurePrivilege(payload && payload.actor, 'visits');
+    const clinic = await getClinicSettings();
+    const summaryData = normalizeSummaryPayload(payload);
+    const html = renderSummaryHtml(summaryData, clinic);
+    const dateToken = summaryData.visit_date || new Date().toISOString().split('T')[0];
+    const caseToken = summaryData.case_record_no || 'summary';
+    const patientToken = summaryData.patient_code || summaryData.patient_name.replace(/\s+/g, '_') || 'patient';
+    return printOrSavePdf(html, {
+      mode: 'pdf',
+      title: 'Save Summary PDF',
+      defaultPath: `Summary_${patientToken}_${caseToken}_${dateToken}.pdf`
+    });
+  } catch (err) {
+    dialog.showErrorBox('Generate Summary Failed', err.message);
+    return { ok: false, error: err.message };
+  }
+});
 
 ipcMain.handle('summary:pdf', async (_event, visitId, payload) => {
   try {
@@ -1141,7 +1503,8 @@ ipcMain.handle('summary:pdf', async (_event, visitId, payload) => {
     if (!visit) return { ok: false, error: 'Visit not found' };
     
     const treatments = await getTreatmentsByVisitId(visitId);
-    const html = renderVisitSummaryHtml(visit, treatments);
+    const clinic = await getClinicSettings();
+    const html = renderVisitSummaryHtml(visit, treatments, clinic);
     
     return printOrSavePdf(html, {
       mode: 'pdf',
@@ -1162,7 +1525,8 @@ ipcMain.handle('summary:pdf-by-case', async (_event, caseId, payload) => {
     if (!visits || visits.length === 0) return { ok: false, error: 'No visits found for this case' };
     
     const treatments = await getTreatmentsByCaseId(caseId);
-    const html = renderCaseSummaryHtml(visits, treatments);
+    const clinic = await getClinicSettings();
+    const html = renderCaseSummaryHtml(visits, treatments, clinic);
     
     const firstVisit = visits[0];
     return printOrSavePdf(html, {

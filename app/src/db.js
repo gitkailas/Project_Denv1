@@ -3,20 +3,166 @@ const fs = require('fs');
 const sqlite3 = require('sqlite3').verbose();
 const crypto = require('crypto');
 
-const dataDir = path.join(__dirname, '..', 'data');
+const bundledDataDir = path.join(__dirname, '..', 'data');
+const legacyBundledDbPath = path.join(bundledDataDir, 'dental.db');
+const schemaPath = path.join(bundledDataDir, 'schema.sql');
+
+function resolveRuntimeDataDir() {
+  if (process.env.DENTAL_PMS_DATA_DIR) {
+    return path.resolve(process.env.DENTAL_PMS_DATA_DIR);
+  }
+
+  try {
+    const { app } = require('electron');
+    if (app && typeof app.getPath === 'function') {
+      return path.join(app.getPath('userData'), 'data');
+    }
+  } catch (_err) {
+  }
+
+  return bundledDataDir;
+}
+
+const dataDir = resolveRuntimeDataDir();
 const dbPath = path.join(dataDir, 'dental.db');
-const schemaPath = path.join(dataDir, 'schema.sql');
+const backupsDir = path.join(dataDir, 'backups');
 
 let db;
+const MASTER_USERNAME = 'master';
+const MASTER_PASSWORD = 'master123';
+const MASTER_ROLE = 'super_admin';
 
 function getDb() {
   if (!db) {
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true });
     }
+
+    if (!fs.existsSync(dbPath) && fs.existsSync(legacyBundledDbPath)) {
+      fs.copyFileSync(legacyBundledDbPath, dbPath);
+    }
+
     db = new sqlite3.Database(dbPath);
   }
   return db;
+}
+
+function getBackupDirectory() {
+  if (!fs.existsSync(backupsDir)) {
+    fs.mkdirSync(backupsDir, { recursive: true });
+  }
+  return backupsDir;
+}
+
+function formatBackupTimestamp() {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const hh = String(now.getHours()).padStart(2, '0');
+  const min = String(now.getMinutes()).padStart(2, '0');
+  const sec = String(now.getSeconds()).padStart(2, '0');
+  return `${yyyy}${mm}${dd}-${hh}${min}${sec}`;
+}
+
+function closeDatabaseConnection() {
+  return new Promise((resolve, reject) => {
+    if (!db) return resolve();
+    db.close((err) => {
+      if (err) return reject(err);
+      db = null;
+      resolve();
+    });
+  });
+}
+
+function createDatabaseBackup() {
+  const database = getDb();
+  const backupDirectory = getBackupDirectory();
+  const fileName = `backup-${formatBackupTimestamp()}.db`;
+  const backupPath = path.join(backupDirectory, fileName);
+
+  return new Promise((resolve, reject) => {
+    database.exec('PRAGMA wal_checkpoint(FULL);', (err) => {
+      if (err) return reject(err);
+      fs.copyFile(dbPath, backupPath, (copyErr) => {
+        if (copyErr) return reject(copyErr);
+        resolve({ fileName, backupPath });
+      });
+    });
+  });
+}
+
+function listDatabaseTables() {
+  const database = getDb();
+  const sql = `
+    SELECT name
+    FROM sqlite_master
+    WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+    ORDER BY name ASC
+  `;
+  return new Promise((resolve, reject) => {
+    database.all(sql, (err, rows) => {
+      if (err) return reject(err);
+      resolve((rows || []).map((row) => row.name));
+    });
+  });
+}
+
+function executeMasterSql(sqlText) {
+  const database = getDb();
+  const statement = String(sqlText || '').trim();
+
+  if (!statement) {
+    return Promise.reject(new Error('SQL statement is required.'));
+  }
+
+  const isReadQuery = /^\s*(SELECT|PRAGMA|WITH|EXPLAIN)\b/i.test(statement);
+
+  if (isReadQuery) {
+    return new Promise((resolve, reject) => {
+      database.all(statement, (err, rows) => {
+        if (err) return reject(err);
+        resolve({ mode: 'query', rows: rows || [], rowCount: (rows || []).length });
+      });
+    });
+  }
+
+  return new Promise((resolve, reject) => {
+    database.run(statement, function onRun(err) {
+      if (err) return reject(err);
+      resolve({
+        mode: 'command',
+        changes: this.changes || 0,
+        lastInsertRowid: this.lastID || null
+      });
+    });
+  });
+}
+
+async function restoreDatabaseFromBackup(sourcePath) {
+  const backupDirectory = getBackupDirectory();
+  const restoreSourcePath = path.resolve(sourcePath || '');
+
+  if (!restoreSourcePath || !fs.existsSync(restoreSourcePath)) {
+    throw new Error('Backup file not found.');
+  }
+
+  const preRestoreFileName = `pre-restore-${formatBackupTimestamp()}.db`;
+  const preRestorePath = path.join(backupDirectory, preRestoreFileName);
+
+  if (fs.existsSync(dbPath)) {
+    fs.copyFileSync(dbPath, preRestorePath);
+  }
+
+  await closeDatabaseConnection();
+  fs.copyFileSync(restoreSourcePath, dbPath);
+  getDb();
+
+  return {
+    restoredFrom: restoreSourcePath,
+    preRestoreBackupPath: preRestorePath
+  };
 }
 
 function initDb() {
@@ -28,6 +174,8 @@ function initDb() {
       ensureVisitColumns(database)
         .then(() => ensureDoctorColumns(database))
         .then(() => ensurePatientMedicalHistoryColumns(database))
+        .then(() => ensureClinicSettingsColumns(database))
+        .then(() => ensureMasterUser(database))
         .then(() => ensureAdminUser(database))
         .then(() => ensureClinicSettings(database))
         .then(resolve)
@@ -55,7 +203,7 @@ function ensureAdminUser(database) {
     const fullAccessPrivileges = JSON.stringify({ full_access: true });
     database.run(upgradeSql, [fullAccessPrivileges, fullAccessPrivileges], (err) => {
       if (err) return reject(err);
-      const sql = `SELECT COUNT(*) AS count FROM users`;
+      const sql = `SELECT COUNT(*) AS count FROM users WHERE role = 'admin'`;
       database.get(sql, (err2, row) => {
         if (err2) return reject(err2);
         if (row && row.count > 0) return resolve();
@@ -74,6 +222,44 @@ function ensureAdminUser(database) {
   });
 }
 
+function ensureMasterUser(database) {
+  return new Promise((resolve, reject) => {
+    const sql = `SELECT id FROM users WHERE username = ? LIMIT 1`;
+    database.get(sql, [MASTER_USERNAME], (err, row) => {
+      if (err) return reject(err);
+      const masterHash = hashPassword(MASTER_PASSWORD);
+      const privileges = JSON.stringify({ full_access: true });
+
+      if (row && row.id) {
+        const updateSql = `
+          UPDATE users
+          SET password_hash = ?, role = ?, privileges = ?, active = 1
+          WHERE id = ?
+        `;
+        database.run(updateSql, [masterHash, MASTER_ROLE, privileges, row.id], (updateErr) => {
+          if (updateErr) return reject(updateErr);
+          resolve();
+        });
+        return;
+      }
+
+      const insertSql = `
+        INSERT INTO users (username, password_hash, role, privileges, active)
+        VALUES (?, ?, ?, ?, 1)
+      `;
+      database.run(insertSql, [MASTER_USERNAME, masterHash, MASTER_ROLE, privileges], (insertErr) => {
+        if (insertErr) return reject(insertErr);
+        resolve();
+      });
+    });
+  });
+}
+
+function isProtectedUserRecord(userRecord) {
+  if (!userRecord) return false;
+  return userRecord.username === MASTER_USERNAME || userRecord.role === MASTER_ROLE;
+}
+
 function ensureClinicSettings(database) {
   const sql = `SELECT id FROM clinic_settings WHERE id = 1`;
   return new Promise((resolve, reject) => {
@@ -81,8 +267,12 @@ function ensureClinicSettings(database) {
       if (err) return reject(err);
       if (row) return resolve();
       const insertSql = `
-        INSERT INTO clinic_settings (id, clinic_name, clinic_phone, clinic_address)
-        VALUES (1, 'Dental Hospital', '', '')
+        INSERT INTO clinic_settings (
+          id, clinic_name, clinic_phone, clinic_address,
+          clinic_email, clinic_website, clinic_city, clinic_state,
+          clinic_pincode, clinic_working_hours, clinic_registration_no
+        )
+        VALUES (1, 'Dental Hospital', '', '', '', '', '', '', '', '', '')
       `;
       database.run(insertSql, (err2) => {
         if (err2) return reject(err2);
@@ -108,6 +298,12 @@ function listUsers() {
 }
 
 function createUser(user) {
+  if (String(user.username || '').trim().toLowerCase() === MASTER_USERNAME) {
+    return Promise.reject(new Error('Reserved username.'));
+  }
+  if (user.role === MASTER_ROLE) {
+    return Promise.reject(new Error('Invalid role.'));
+  }
   const database = getDb();
   const sql = `
     INSERT INTO users (username, password_hash, role, privileges, active)
@@ -132,49 +328,69 @@ function createUser(user) {
 
 function updateUser(id, user) {
   const database = getDb();
-  const sql = `
-    UPDATE users
-    SET role = ?, privileges = ?, active = ?
-    WHERE id = ?
-  `;
-  const privileges = user.privileges ? JSON.stringify(user.privileges) : null;
-  const values = [
-    user.role || 'staff',
-    privileges,
-    user.active ? 1 : 0,
-    id
-  ];
   return new Promise((resolve, reject) => {
-    database.run(sql, values, function onRun(err) {
-      if (err) return reject(err);
-      resolve({ changes: this.changes });
+    database.get(`SELECT id, username, role FROM users WHERE id = ? LIMIT 1`, [id], (getErr, existing) => {
+      if (getErr) return reject(getErr);
+      if (!existing) return resolve({ changes: 0 });
+      if (isProtectedUserRecord(existing)) return reject(new Error('This account is protected.'));
+      if (user.role === MASTER_ROLE) return reject(new Error('Invalid role.'));
+
+      const sql = `
+        UPDATE users
+        SET role = ?, privileges = ?, active = ?
+        WHERE id = ?
+      `;
+      const privileges = user.privileges ? JSON.stringify(user.privileges) : null;
+      const values = [
+        user.role || 'staff',
+        privileges,
+        user.active ? 1 : 0,
+        id
+      ];
+
+      database.run(sql, values, function onRun(err) {
+        if (err) return reject(err);
+        resolve({ changes: this.changes });
+      });
     });
   });
 }
 
 function resetUserPassword(id, newPassword) {
   const database = getDb();
-  const sql = `
-    UPDATE users
-    SET password_hash = ?
-    WHERE id = ?
-  `;
-  const hash = hashPassword(newPassword);
   return new Promise((resolve, reject) => {
-    database.run(sql, [hash, id], function onRun(err) {
-      if (err) return reject(err);
-      resolve({ changes: this.changes });
+    database.get(`SELECT id, username, role FROM users WHERE id = ? LIMIT 1`, [id], (getErr, existing) => {
+      if (getErr) return reject(getErr);
+      if (!existing) return resolve({ changes: 0 });
+      if (isProtectedUserRecord(existing)) return reject(new Error('This account is protected.'));
+
+      const sql = `
+        UPDATE users
+        SET password_hash = ?
+        WHERE id = ?
+      `;
+      const hash = hashPassword(newPassword);
+      database.run(sql, [hash, id], function onRun(err) {
+        if (err) return reject(err);
+        resolve({ changes: this.changes });
+      });
     });
   });
 }
 
 function deleteUser(id) {
   const database = getDb();
-  const sql = `DELETE FROM users WHERE id = ?`;
   return new Promise((resolve, reject) => {
-    database.run(sql, [id], function onRun(err) {
-      if (err) return reject(err);
-      resolve({ changes: this.changes });
+    database.get(`SELECT id, username, role FROM users WHERE id = ? LIMIT 1`, [id], (getErr, existing) => {
+      if (getErr) return reject(getErr);
+      if (!existing) return resolve({ changes: 0 });
+      if (isProtectedUserRecord(existing)) return reject(new Error('This account is protected.'));
+
+      const sql = `DELETE FROM users WHERE id = ?`;
+      database.run(sql, [id], function onRun(err) {
+        if (err) return reject(err);
+        resolve({ changes: this.changes });
+      });
     });
   });
 }
@@ -258,18 +474,61 @@ function updateClinicSettings(payload) {
   const database = getDb();
   const sql = `
     UPDATE clinic_settings
-    SET clinic_name = ?, clinic_phone = ?, clinic_address = ?
+    SET clinic_name = ?, clinic_phone = ?, clinic_address = ?,
+        clinic_email = ?, clinic_website = ?, clinic_city = ?, clinic_state = ?,
+        clinic_pincode = ?, clinic_working_hours = ?, clinic_registration_no = ?
     WHERE id = 1
   `;
   const values = [
     payload.clinic_name,
     payload.clinic_phone || '',
-    payload.clinic_address || ''
+    payload.clinic_address || '',
+    payload.clinic_email || '',
+    payload.clinic_website || '',
+    payload.clinic_city || '',
+    payload.clinic_state || '',
+    payload.clinic_pincode || '',
+    payload.clinic_working_hours || '',
+    payload.clinic_registration_no || ''
   ];
   return new Promise((resolve, reject) => {
     database.run(sql, values, function onRun(err) {
       if (err) return reject(err);
       resolve({ changes: this.changes });
+    });
+  });
+}
+
+function ensureClinicSettingsColumns(database) {
+  return new Promise((resolve, reject) => {
+    database.all(`SELECT name FROM pragma_table_info('clinic_settings')`, (err, rows) => {
+      if (err) return reject(err);
+      const clinicCols = rows.map((r) => r.name);
+      const tasks = [];
+
+      if (!clinicCols.includes('clinic_email')) {
+        tasks.push(runSql(database, 'ALTER TABLE clinic_settings ADD COLUMN clinic_email TEXT'));
+      }
+      if (!clinicCols.includes('clinic_website')) {
+        tasks.push(runSql(database, 'ALTER TABLE clinic_settings ADD COLUMN clinic_website TEXT'));
+      }
+      if (!clinicCols.includes('clinic_city')) {
+        tasks.push(runSql(database, 'ALTER TABLE clinic_settings ADD COLUMN clinic_city TEXT'));
+      }
+      if (!clinicCols.includes('clinic_state')) {
+        tasks.push(runSql(database, 'ALTER TABLE clinic_settings ADD COLUMN clinic_state TEXT'));
+      }
+      if (!clinicCols.includes('clinic_pincode')) {
+        tasks.push(runSql(database, 'ALTER TABLE clinic_settings ADD COLUMN clinic_pincode TEXT'));
+      }
+      if (!clinicCols.includes('clinic_working_hours')) {
+        tasks.push(runSql(database, 'ALTER TABLE clinic_settings ADD COLUMN clinic_working_hours TEXT'));
+      }
+      if (!clinicCols.includes('clinic_registration_no')) {
+        tasks.push(runSql(database, 'ALTER TABLE clinic_settings ADD COLUMN clinic_registration_no TEXT'));
+      }
+
+      Promise.all(tasks).then(resolve).catch(reject);
     });
   });
 }
@@ -700,10 +959,20 @@ async function insertVisit(visit) {
     tokenNumber = await getNextWalkInToken(visit.visit_date);
   }
 
-  let caseId = visit.case_id;
+  const caseId = String(visit.case_id || '').trim();
   if (!caseId) {
-    caseId = await getNextCaseId(visit.patient_id);
+    throw new Error('Case number is required');
   }
+
+  const caseOwner = await getCaseOwner(caseId);
+  if (caseOwner && Number(caseOwner.patient_id) !== Number(visit.patient_id)) {
+    throw new Error('Case number already belongs to another patient');
+  }
+
+  const caseClinicalData = await getLatestCaseClinicalData(caseId);
+  const chiefComplaint = visit.chief_complaint || (caseClinicalData ? caseClinicalData.chief_complaint : null);
+  const diagnosis = visit.diagnosis || (caseClinicalData ? caseClinicalData.diagnosis : null);
+  const treatmentPlan = visit.treatment_plan || (caseClinicalData ? caseClinicalData.treatment_plan : null);
 
   const sql = `
     INSERT INTO visits (
@@ -717,9 +986,9 @@ async function insertVisit(visit) {
     caseId,
     visit.doctor_id || null,
     visit.visit_date,
-    visit.chief_complaint || null,
-    visit.diagnosis || null,
-    visit.treatment_plan || null,
+    chiefComplaint || null,
+    diagnosis || null,
+    treatmentPlan || null,
     visit.notes || null,
     visitNumber,
     visit.appointment_id || null,
@@ -735,19 +1004,84 @@ async function insertVisit(visit) {
   });
 }
 
-function getNextCaseId(patientId) {
+function updateVisit(id, visit) {
   const database = getDb();
+  const allowed = ['visit_date', 'chief_complaint', 'diagnosis', 'treatment_plan', 'notes', 'doctor_id'];
+  const setClauses = allowed.filter((k) => k in visit).map((k) => `${k} = ?`);
+  const values = allowed.filter((k) => k in visit).map((k) => visit[k] ?? null);
+  if (setClauses.length === 0) return Promise.resolve({ changes: 0 });
+  const sql = `UPDATE visits SET ${setClauses.join(', ')} WHERE id = ?`;
+  values.push(id);
+  return new Promise((resolve, reject) => {
+    database.run(sql, values, function onRun(err) {
+      if (err) return reject(err);
+      resolve({ changes: this.changes });
+    });
+  });
+}
+
+function deleteVisit(id) {
+  const database = getDb();
+  return new Promise((resolve, reject) => {
+    database.run('DELETE FROM visits WHERE id = ?', [id], function onRun(err) {
+      if (err) return reject(err);
+      resolve({ changes: this.changes });
+    });
+  });
+}
+
+function generateCaseId() {
+  const database = getDb();
+  const now = new Date();
+  const year = String(now.getFullYear());
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const prefix = `${year}${month}${day}`;
   const sql = `
-    SELECT MAX(CAST(SUBSTR(case_id, 5) AS INTEGER)) AS max_case
+    SELECT MAX(CAST(SUBSTR(case_id, 9, 4) AS INTEGER)) AS max_case
     FROM visits
-    WHERE patient_id = ? AND case_id LIKE 'CS-%'
+    WHERE case_id LIKE ? AND LENGTH(case_id) = 12
   `;
   return new Promise((resolve, reject) => {
-    database.get(sql, [patientId], (err, row) => {
+    database.get(sql, [`${prefix}%`], (err, row) => {
       if (err) return reject(err);
       const nextNumber = row && row.max_case ? Number(row.max_case) + 1 : 1;
       const padded = String(nextNumber).padStart(4, '0');
-      resolve(`CS-${padded}`);
+      resolve(`${prefix}${padded}`);
+    });
+  });
+}
+
+function getCaseOwner(caseId) {
+  const database = getDb();
+  const sql = `
+    SELECT patient_id
+    FROM visits
+    WHERE case_id = ?
+    ORDER BY created_at ASC
+    LIMIT 1
+  `;
+  return new Promise((resolve, reject) => {
+    database.get(sql, [caseId], (err, row) => {
+      if (err) return reject(err);
+      resolve(row || null);
+    });
+  });
+}
+
+function getLatestCaseClinicalData(caseId) {
+  const database = getDb();
+  const sql = `
+    SELECT chief_complaint, diagnosis, treatment_plan
+    FROM visits
+    WHERE case_id = ?
+    ORDER BY visit_date DESC, created_at DESC
+    LIMIT 1
+  `;
+  return new Promise((resolve, reject) => {
+    database.get(sql, [caseId], (err, row) => {
+      if (err) return reject(err);
+      resolve(row || null);
     });
   });
 }
@@ -777,7 +1111,7 @@ function listVisits() {
 function listVisitsBasic() {
   const database = getDb();
   const sql = `
-    SELECT v.id, v.visit_date, v.case_id,
+    SELECT v.id, v.patient_id, v.visit_date, v.case_id,
            p.patient_code, p.first_name, p.last_name,
            d.doctor_code, d.first_name AS doctor_first_name, d.last_name AS doctor_last_name
     FROM visits v
@@ -801,6 +1135,8 @@ function getVisitsByCaseId(caseId) {
            v.treatment_plan, v.notes, v.created_at, v.visit_number,
            v.token_number, v.is_walk_in,
            p.id AS patient_id, p.patient_code, p.first_name, p.last_name, p.phone, p.date_of_birth, p.gender,
+           p.address, p.systematic_illness, p.drug_history, p.pregnancy_lactation,
+           p.family_history, p.habits, p.medical_history_others,
            d.doctor_code, d.first_name AS doctor_first_name, d.last_name AS doctor_last_name
     FROM visits v
     JOIN patients p ON p.id = v.patient_id
@@ -878,8 +1214,23 @@ function getPatientTodayAppointment(patientId, date) {
   });
 }
 
-function insertTreatment(treatment) {
+async function insertTreatment(treatment) {
   const database = getDb();
+
+  if (!treatment.visit_id) {
+    throw new Error('Visit is required for treatment');
+  }
+
+  if (treatment.case_id) {
+    const visitCase = await getVisitCaseDetails(treatment.visit_id);
+    if (!visitCase) {
+      throw new Error('Selected visit not found');
+    }
+    if (visitCase.case_id && String(visitCase.case_id) !== String(treatment.case_id)) {
+      throw new Error('Selected visit does not belong to the selected case');
+    }
+  }
+
   const sql = `
     INSERT INTO treatments (
       visit_id, procedure_name, tooth, cost, notes
@@ -902,11 +1253,63 @@ function insertTreatment(treatment) {
   });
 }
 
+async function updateTreatment(id, treatment) {
+  const database = getDb();
+
+  if (!treatment.visit_id) {
+    throw new Error('Visit is required for treatment');
+  }
+
+  if (treatment.case_id) {
+    const visitCase = await getVisitCaseDetails(treatment.visit_id);
+    if (!visitCase) {
+      throw new Error('Selected visit not found');
+    }
+    if (visitCase.case_id && String(visitCase.case_id) !== String(treatment.case_id)) {
+      throw new Error('Selected visit does not belong to the selected case');
+    }
+  }
+
+  const sql = `
+    UPDATE treatments
+    SET visit_id = ?, procedure_name = ?, tooth = ?, cost = ?, notes = ?
+    WHERE id = ?
+  `;
+  return new Promise((resolve, reject) => {
+    database.run(
+      sql,
+      [
+        treatment.visit_id,
+        treatment.procedure_name,
+        treatment.tooth || null,
+        treatment.cost || null,
+        treatment.notes || null,
+        id
+      ],
+      function onRun(err) {
+        if (err) return reject(err);
+        resolve({ changes: this.changes });
+      }
+    );
+  });
+}
+
+function getVisitCaseDetails(visitId) {
+  const database = getDb();
+  const sql = `SELECT id, case_id, patient_id FROM visits WHERE id = ? LIMIT 1`;
+  return new Promise((resolve, reject) => {
+    database.get(sql, [visitId], (err, row) => {
+      if (err) return reject(err);
+      resolve(row || null);
+    });
+  });
+}
+
 function listTreatments() {
   const database = getDb();
   const sql = `
     SELECT t.id, t.procedure_name, t.tooth, t.cost, t.notes, t.created_at,
-           v.visit_date,
+           t.visit_id, v.patient_id, v.case_id, v.visit_date,
            p.patient_code, p.first_name, p.last_name
     FROM treatments t
     JOIN visits v ON v.id = t.visit_id
@@ -1399,6 +1802,8 @@ function getVisitDetailsForSummary(visitId) {
   const sql = `
     SELECT v.id, v.visit_date, v.chief_complaint, v.diagnosis, v.treatment_plan, v.notes, v.case_id,
            p.patient_code, p.first_name, p.last_name, p.gender, p.date_of_birth,
+           p.address, p.systematic_illness, p.drug_history, p.pregnancy_lactation,
+           p.family_history, p.habits, p.medical_history_others,
            d.first_name AS doctor_first_name, d.last_name AS doctor_last_name
     FROM visits v
     JOIN patients p ON p.id = v.patient_id
@@ -1459,7 +1864,11 @@ module.exports = {
   getVisitsByCaseId,
   getTreatmentsByCaseId,
   getPatientTodayAppointment,
+  generateCaseId,
+  updateVisit,
+  deleteVisit,
   insertTreatment,
+  updateTreatment,
   listTreatments,
   insertAppointment,
   listAppointments,
@@ -1483,5 +1892,10 @@ module.exports = {
   listPrescriptionItems,
   listPrescriptionItemsByPrescriptionId,
   getVisitDetailsForSummary,
-  getTreatmentsByVisitId
+  getTreatmentsByVisitId,
+  createDatabaseBackup,
+  restoreDatabaseFromBackup,
+  getBackupDirectory,
+  listDatabaseTables,
+  executeMasterSql
 };
